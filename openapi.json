@@ -7189,6 +7189,156 @@
           "Transforms"
         ]
       },
+      "GithubAppConnection": {
+        "description": "How GitHub reports the GitHub App installation of an integration now.",
+        "properties": {
+          "accountLogin": {
+            "description": "Login of the GitHub user or organization that installed the app.",
+            "type": "string"
+          },
+          "accountType": {
+            "description": "Whether the account is a User or an Organization.",
+            "example": "Organization",
+            "type": "string"
+          },
+          "repositorySelection": {
+            "description": "Whether the app can reach all of the account's repositories or only selected ones: all or selected. Null when GitHub no longer reports the installation.",
+            "example": "selected",
+            "type": "string"
+          },
+          "status": {
+            "description": "CONNECTED when the app works, SUSPENDED when the account's owner suspended it, and REMOVED when it was uninstalled. Unsuspend the app on GitHub, or reconnect a removed one.",
+            "enum": [
+              "CONNECTED",
+              "SUSPENDED",
+              "REMOVED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountLogin",
+          "accountType",
+          "status"
+        ],
+        "type": "object"
+      },
+      "GithubAppInstall": {
+        "description": "The GitHub account that installed the Grepr GitHub App.",
+        "properties": {
+          "accountLogin": {
+            "description": "Login of the GitHub user or organization that installed the app.",
+            "type": "string"
+          },
+          "accountType": {
+            "description": "Whether the account is a User or an Organization.",
+            "example": "Organization",
+            "type": "string"
+          },
+          "installationId": {
+            "description": "ID of the GitHub App installation.",
+            "example": 12345678,
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "readOnly": true,
+        "type": "object"
+      },
+      "GithubAppInstallChoice": {
+        "description": "A GitHub account that has the Grepr GitHub App and that you own.",
+        "properties": {
+          "accountLogin": {
+            "description": "The account\u0027s login.",
+            "type": "string"
+          },
+          "accountType": {
+            "description": "User for a personal account, Organization for an organization.",
+            "type": "string"
+          },
+          "choice": {
+            "description": "Send it as the choice of the complete call to connect this account. It is valid for 10 minutes, for you. Absent when the account is already connected here.",
+            "type": "string"
+          },
+          "connectedHere": {
+            "description": "Whether an integration of your organization already uses this account. It cannot be chosen again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accountLogin",
+          "accountType",
+          "connectedHere"
+        ],
+        "type": "object"
+      },
+      "GithubAppInstallCompletion": {
+        "description": "Finishes connecting GitHub. Send the code and state that GitHub sent back, with the installation ID when GitHub sent one, or send only a choice from an earlier answer.",
+        "properties": {
+          "choice": {
+            "description": "A choice from an earlier answer, to connect that GitHub account.",
+            "type": "string"
+          },
+          "code": {
+            "description": "The code that GitHub added to the redirect.",
+            "type": "string"
+          },
+          "installationId": {
+            "description": "The installation ID that GitHub added to the redirect after an install.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "description": "The state that GitHub added to the redirect.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "GithubAppInstallResult": {
+        "description": "The connected integration\u0027s id, or the next step: choose one of your GitHub accounts that has the app, or install the app on another account.",
+        "properties": {
+          "choices": {
+            "description": "Your GitHub accounts that have the app, including those already connected here. Empty when you own none, in which case install the app with installUrl.",
+            "items": {
+              "$ref": "#/components/schemas/GithubAppInstallChoice"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "The id of the created or connected integration, when GitHub is connected.",
+            "type": "string"
+          },
+          "installUrl": {
+            "description": "GitHub\u0027s page to install the app on another account. Set whenever GitHub is not connected yet.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "GithubAppInstallStart": {
+        "description": "Starts a GitHub App install, for a new integration or to connect one again.",
+        "properties": {
+          "integrationId": {
+            "description": "The GitHub MCP integration to connect again. Leave it out to create a new integration for the GitHub account that installs the app.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "GithubAppInstallUrl": {
+        "description": "Where the browser goes to start connecting GitHub.",
+        "properties": {
+          "url": {
+            "description": "GitHub\u0027s sign-in page for the Grepr GitHub App. It is valid for an hour, for the user who asked for it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
       "GithubMcp": {
         "description": "The payload containing integration data.",
         "properties": {
@@ -7196,6 +7346,9 @@
             "description": "Masked API key for the MCP server.",
             "readOnly": true,
             "type": "string"
+          },
+          "install": {
+            "$ref": "#/components/schemas/GithubAppInstall"
           },
           "serverUrl": {
             "description": "MCP server endpoint URL.",
@@ -30845,6 +30998,113 @@
         ]
       }
     },
+    "/v1/integrations/github-mcp/app/complete": {
+      "post": {
+        "description": "With what GitHub sent back after an install, checks that you own the installation\u0027s account (you are the GitHub user, or an admin of the GitHub organization) and connects it. After a sign-in, lists your GitHub accounts that have the app as choices, or returns only GitHub\u0027s install page when there are none. With a choice, connects that account. The account goes on the integration named when connecting started, or on a new integration. Only the user who started can finish. A GitHub account can be connected to one Grepr integration.",
+        "operationId": "completeInstall",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GithubAppInstallCompletion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GithubAppInstallResult"
+                }
+              }
+            },
+            "description": "The connected integration\u0027s id, or the choices and the install page"
+          },
+          "400": {
+            "description": "The request has neither a choice nor a code and state, or the code was already used or has expired."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "The state or choice is not valid, has expired, or belongs to another user, or you do not own the GitHub account of the installation."
+          },
+          "409": {
+            "description": "The GitHub account is connected to another integration, here or in another Grepr organization."
+          },
+          "501": {
+            "description": "This site has no Grepr GitHub App."
+          },
+          "503": {
+            "description": "GitHub could not be reached; connect GitHub again."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Finish connecting GitHub",
+        "tags": [
+          "GitHub MCP Integration"
+        ]
+      }
+    },
+    "/v1/integrations/github-mcp/app/install": {
+      "post": {
+        "description": "Returns the GitHub page where a person signs in to the Grepr GitHub App. GitHub then sends the browser back to Grepr. The link is valid for an hour, for the user who asked for it. Name an integration to connect it again, which needs permission to edit that integration; otherwise a new integration is created, which needs permission to edit integrations in the whole organization.",
+        "operationId": "startInstall",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GithubAppInstallStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GithubAppInstallUrl"
+                }
+              }
+            },
+            "description": "Sign-in link created"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "501": {
+            "description": "This site has no Grepr GitHub App."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Start connecting GitHub",
+        "tags": [
+          "GitHub MCP Integration"
+        ]
+      }
+    },
     "/v1/integrations/github-mcp/{id}": {
       "delete": {
         "description": "Deletes a GitHub MCP integration. This will delete the associated token as well. No-op if already deleted.",
@@ -31024,6 +31284,58 @@
           }
         ],
         "summary": "Creates or updates a GitHub MCP integration token",
+        "tags": [
+          "GitHub MCP Integration"
+        ]
+      }
+    },
+    "/v1/integrations/github-mcp/{id}/app": {
+      "get": {
+        "description": "Asks GitHub whether the integration's GitHub App installation is active, suspended or removed.",
+        "operationId": "getConnection",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GithubAppConnection"
+                }
+              }
+            },
+            "description": "Connection retrieved"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "The integration does not exist or uses a token instead of the GitHub App."
+          },
+          "501": {
+            "description": "This site has no Grepr GitHub App."
+          },
+          "503": {
+            "description": "GitHub could not be reached."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Get the GitHub App connection of an integration",
         "tags": [
           "GitHub MCP Integration"
         ]
