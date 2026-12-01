@@ -433,7 +433,7 @@
             "type": "integer"
           },
           "churnRunPerMinute": {
-            "description": "Churn specialist only, when runOutsideChurnMode is off: it starts runs on a pipeline in churn mode only while the pipeline's measured signals per minute (15-minute average) is at or above this, or before the rate is first measured. Unset: any rate.",
+            "description": "Churn specialist only, when runOutsideChurnMode is off: it starts runs on a pipeline in churn mode only while the pipeline\u0027s measured signals per minute (15-minute average) is at or above this, or before the rate is first measured. Unset: any rate.",
             "format": "int32",
             "minimum": 1,
             "type": "integer"
@@ -578,7 +578,7 @@
             "type": "integer"
           },
           "churnRunPerMinute": {
-            "description": "Churn specialist only, when runOutsideChurnMode is off: it starts runs on a pipeline in churn mode only while the pipeline's measured signals per minute (15-minute average) is at or above this, or before the rate is first measured. Unset: any rate.",
+            "description": "Churn specialist only, when runOutsideChurnMode is off: it starts runs on a pipeline in churn mode only while the pipeline\u0027s measured signals per minute (15-minute average) is at or above this, or before the rate is first measured. Unset: any rate.",
             "format": "int32",
             "minimum": 1,
             "type": "integer"
@@ -2849,7 +2849,7 @@
             "type": "string"
           },
           "label": {
-            "description": "User-supplied display name for the key, purely informational. Omitting it clears any existing label.",
+            "description": "The key\u0027s label, which names it in the integration\u0027s API-key map when it is a valid key name (1 to 64 letters, digits, \u0027.\u0027, \u0027_\u0027 or \u0027-\u0027) that no other key uses; otherwise the key is named by its id.",
             "maxLength": 100,
             "minLength": 0,
             "type": "string"
@@ -7075,6 +7075,9 @@
           "flinkBaseUrl": {
             "type": "string"
           },
+          "githubAppEnabled": {
+            "type": "boolean"
+          },
           "gtmContainerId": {
             "type": "string"
           },
@@ -7202,12 +7205,12 @@
             "type": "string"
           },
           "repositorySelection": {
-            "description": "Whether the app can reach all of the account's repositories or only selected ones: all or selected. Null when GitHub no longer reports the installation.",
+            "description": "Whether the app can reach all of the account\u0027s repositories or only selected ones: all or selected. Null when GitHub no longer reports the installation.",
             "example": "selected",
             "type": "string"
           },
           "status": {
-            "description": "CONNECTED when the app works, SUSPENDED when the account's owner suspended it, and REMOVED when it was uninstalled. Unsuspend the app on GitHub, or reconnect a removed one.",
+            "description": "CONNECTED when the app works, SUSPENDED when the account\u0027s owner suspended it, and REMOVED when it was uninstalled. Unsuspend the app on GitHub, or reconnect a removed one.",
             "enum": [
               "CONNECTED",
               "SUSPENDED",
@@ -10410,6 +10413,105 @@
         },
         "type": "object"
       },
+      "KeyMapPostRequest": {
+        "description": "Copy keys between names and generate keys for new names",
+        "properties": {
+          "copyFrom": {
+            "additionalProperties": {
+              "description": "Target name to source name; copies read the map as it was before the request",
+              "example": "{\"mainKey\":\"prod-lambda\"}",
+              "type": "string"
+            },
+            "default": {},
+            "description": "Target name to source name; copies read the map as it was before the request",
+            "example": {
+              "mainKey": "prod-lambda"
+            },
+            "type": "object"
+          },
+          "generate": {
+            "default": [],
+            "description": "New names to generate random values for",
+            "example": [
+              "staging"
+            ],
+            "items": {
+              "description": "New names to generate random values for",
+              "example": "[\"staging\"]",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "KeyMapView": {
+        "description": "An integration\u0027s key map",
+        "properties": {
+          "keys": {
+            "default": [],
+            "description": "The keys, in stored order; empty before the integration\u0027s first key",
+            "items": {
+              "$ref": "#/components/schemas/KeyView"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "KeyMapWriteResult": {
+        "description": "An integration\u0027s key map after a write",
+        "properties": {
+          "generated": {
+            "additionalProperties": {
+              "description": "Generated values by name, for the names a POST asked to generate. Returned only once",
+              "type": "string"
+            },
+            "default": {},
+            "description": "Generated values by name, for the names a POST asked to generate. Returned only once",
+            "type": "object"
+          },
+          "keys": {
+            "default": [],
+            "description": "The keys after the write, in stored order",
+            "items": {
+              "$ref": "#/components/schemas/KeyView"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "default": [],
+            "description": "Problems that didn\u0027t stop the write; the next write retries what they describe",
+            "items": {
+              "description": "Problems that didn\u0027t stop the write; the next write retries what they describe",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "KeyView": {
+        "description": "One key of an integration\u0027s key map",
+        "properties": {
+          "createdAt": {
+            "description": "When the key\u0027s value was set; absent for a value saved before key maps",
+            "format": "date-time",
+            "type": "string"
+          },
+          "maskedValue": {
+            "description": "The key\u0027s value, masked but for its last two characters",
+            "example": "**a1",
+            "type": "string"
+          },
+          "name": {
+            "description": "The key\u0027s name in the map",
+            "example": "prod-lambda",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "LatestReadingStrategy": {
         "allOf": [
           {
@@ -10483,13 +10585,13 @@
           },
           "useMaxCompletionTokens": {
             "default": false,
-            "description": "Sends the output token limit as max_completion_tokens instead of max_tokens, for models that reject max_tokens, such as OpenAI's reasoning models on Amazon Bedrock.",
+            "description": "Sends the output token limit as max_completion_tokens instead of max_tokens, for models that reject max_tokens, such as OpenAI\u0027s reasoning models on Amazon Bedrock.",
             "example": false,
             "type": "boolean"
           },
           "validateKeysOnSave": {
             "default": true,
-            "description": "Indicates whether to validate the API key when it is saved, and an agent's model when the agent is created or its model changes.",
+            "description": "Indicates whether to validate the API key when it is saved, and an agent\u0027s model when the agent is created or its model changes.",
             "example": true,
             "type": "boolean"
           }
@@ -19129,7 +19231,7 @@
             "items": {
               "$ref": "#/components/schemas/ApiKey"
             },
-            "maxItems": 64,
+            "maxItems": 2147483647,
             "minItems": 1,
             "type": "array"
           }
@@ -30153,7 +30255,8 @@
     },
     "/v1/integrations/datadog/{id}/api-key": {
       "put": {
-        "description": "Creates an API key for a Datadog integration if it doesn\u0027t exist and updates it otherwise.  If the key is updated while the integration is being used by a pipeline, the  new key will be picked at pipeline restart, rescaling or an update.  Ingestion supports the previous and the updated key for up to 24 hours of  a key update. Make sure to change the key used by the agents to send data within  24 hours of an update for a seamless transition",
+        "deprecated": true,
+        "description": "Deprecated: use the api-key-map endpoints. Makes the key the integration\u0027s mainKey, checked with Datadog first when validateKeysOnSave is on, and keeps the key it replaces as previousMainKey, so agents can still send with it. Saving the same key again removes previousMainKey.",
         "operationId": "upsertDatadogApiKey",
         "parameters": [
           {
@@ -30193,7 +30296,406 @@
             "grepr-oidc": []
           }
         ],
-        "summary": "Creates or updates a Datadog integration api key",
+        "summary": "Creates or updates a Datadog integration api key (deprecated)",
+        "tags": [
+          "Datadog Integration"
+        ]
+      }
+    },
+    "/v1/integrations/datadog/{id}/api-key-map": {
+      "delete": {
+        "description": "Removes the keys named by repeated name parameters, which can\u0027t include mainKey, or, with deleteAll\u003dtrue, every key but mainKey. In a map whose mainKey is optional, Datadog\u0027s client tokens, deleteAll\u003dtrue removes mainKey too and empties the map.",
+        "operationId": "deleteDatadogApiKeyMap",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deleteAll",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "Neither or both of name and deleteAll, or mainKey named"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "The integration, or a named key, doesn\u0027t exist"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Remove keys",
+        "tags": [
+          "Datadog Integration"
+        ]
+      },
+      "get": {
+        "description": "Returns every key in the map, by name, with its masked value and when it was set. The ETag header is the map\u0027s version tag, for If-Match on a later write.",
+        "operationId": "getDatadogApiKeyMap",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapView"
+                }
+              }
+            },
+            "description": "The keys",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "List the keys",
+        "tags": [
+          "Datadog Integration"
+        ]
+      },
+      "patch": {
+        "description": "Adds the names given or changes their values, and leaves the other keys. A map\u0027s first write must set mainKey.",
+        "operationId": "patchDatadogApiKeyMap",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Add or change keys",
+        "tags": [
+          "Datadog Integration"
+        ]
+      },
+      "post": {
+        "description": "Copies values between names, reading the map as it was before the request, and generates random values for new names. Generated values are returned once, in this response. Copying a key to mainKey makes it the key Grepr sends with.",
+        "operationId": "postDatadogApiKeyMap",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyMapPostRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write, and the generated values",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "The integration, or a key copied from, doesn\u0027t exist"
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Copy and generate keys",
+        "tags": [
+          "Datadog Integration"
+        ]
+      },
+      "put": {
+        "description": "Replaces the map with these names and values; it must include mainKey. A name left out is removed, previousMainKey included, which can only be kept at its value.",
+        "operationId": "putDatadogApiKeyMap",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Replace the keys",
         "tags": [
           "Datadog Integration"
         ]
@@ -30201,7 +30703,8 @@
     },
     "/v1/integrations/datadog/{id}/api-keys": {
       "put": {
-        "description": "Replaces the integration\u0027s entire set of API keys in one atomic write. Existing keys are referenced by id (kept or rotated), new keys carry only a value, and omitted keys are removed; one key is marked as the send key used to write data back to Datadog. If any key is rejected the existing set is left unchanged. All keys are accepted for inbound telemetry. Requires the organization to have multiple Datadog API keys enabled. Adding, removing, relabeling, or rotating a key other than the send key is allowed while the integration\u0027s pipeline is running; a change that affects the send key (which key it is, or its value) requires the pipeline to be stopped, since the running pipeline keeps using it.",
+        "deprecated": true,
+        "description": "Deprecated: use the api-key-map endpoints. Replaces the integration\u0027s entire set of API keys in one write. Existing keys are referenced by id (kept or rotated), new keys carry only a value, and omitted keys are removed at once; the first key marked as the send key, else the first key, becomes mainKey, the one Grepr sends to Datadog with. New and rotated keys are checked with Datadog when validateKeysOnSave is on, and if any is rejected the set is left unchanged. All keys are accepted for inbound telemetry.",
         "operationId": "setDatadogApiKeys",
         "parameters": [
           {
@@ -30251,7 +30754,7 @@
             "grepr-oidc": []
           }
         ],
-        "summary": "Set a Datadog integration\u0027s API keys",
+        "summary": "Set a Datadog integration\u0027s API keys (deprecated)",
         "tags": [
           "Datadog Integration"
         ]
@@ -30408,7 +30911,8 @@
     },
     "/v1/integrations/datadog/{id}/client-token": {
       "delete": {
-        "description": "Deletes a Datadog browser integration client token. No-op if already deleted.",
+        "deprecated": true,
+        "description": "Deprecated: use the client-tokens endpoints. Removes every client token, as their deleteAll does. Refused while a pipeline uses the integration.",
         "operationId": "deleteClientToken-hidden",
         "parameters": [
           {
@@ -30439,13 +30943,14 @@
             "grepr-oidc": []
           }
         ],
-        "summary": "Delete a Datadog browser integration client token",
+        "summary": "Delete a Datadog browser integration client token (deprecated)",
         "tags": [
           "Datadog Integration"
         ]
       },
       "put": {
-        "description": "Creates a client token for a Datadog browser integration if it doesn\u0027t exist and updates it otherwise. ",
+        "deprecated": true,
+        "description": "Deprecated: use the client-tokens endpoints. Makes the token the client-token map\u0027s mainKey, checked with Datadog first when validateKeysOnSave is on, and keeps the token it replaces as previousMainKey.",
         "operationId": "upsertClientToken-hidden",
         "parameters": [
           {
@@ -30485,7 +30990,406 @@
             "grepr-oidc": []
           }
         ],
-        "summary": "Creates or updates a Datadog browser integration client token",
+        "summary": "Creates or updates a Datadog browser integration client token (deprecated)",
+        "tags": [
+          "Datadog Integration"
+        ]
+      }
+    },
+    "/v1/integrations/datadog/{id}/client-tokens": {
+      "delete": {
+        "description": "Removes the keys named by repeated name parameters, which can\u0027t include mainKey, or, with deleteAll\u003dtrue, every key but mainKey. In a map whose mainKey is optional, Datadog\u0027s client tokens, deleteAll\u003dtrue removes mainKey too and empties the map.",
+        "operationId": "deleteDatadogClientTokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deleteAll",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "Neither or both of name and deleteAll, or mainKey named"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "The integration, or a named key, doesn\u0027t exist"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Remove keys",
+        "tags": [
+          "Datadog Integration"
+        ]
+      },
+      "get": {
+        "description": "Returns every key in the map, by name, with its masked value and when it was set. The ETag header is the map\u0027s version tag, for If-Match on a later write.",
+        "operationId": "getDatadogClientTokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapView"
+                }
+              }
+            },
+            "description": "The keys",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "List the keys",
+        "tags": [
+          "Datadog Integration"
+        ]
+      },
+      "patch": {
+        "description": "Adds the names given or changes their values, and leaves the other keys. A map\u0027s first write must set mainKey.",
+        "operationId": "patchDatadogClientTokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Add or change keys",
+        "tags": [
+          "Datadog Integration"
+        ]
+      },
+      "post": {
+        "description": "Copies values between names, reading the map as it was before the request, and generates random values for new names. Generated values are returned once, in this response. Copying a key to mainKey makes it the key Grepr sends with.",
+        "operationId": "postDatadogClientTokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyMapPostRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write, and the generated values",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "The integration, or a key copied from, doesn\u0027t exist"
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Copy and generate keys",
+        "tags": [
+          "Datadog Integration"
+        ]
+      },
+      "put": {
+        "description": "Replaces the map with these names and values; it must include mainKey. A name left out is removed, previousMainKey included, which can only be kept at its value.",
+        "operationId": "putDatadogClientTokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Replace the keys",
         "tags": [
           "Datadog Integration"
         ]
@@ -31297,7 +32201,7 @@
     },
     "/v1/integrations/github-mcp/{id}/app": {
       "get": {
-        "description": "Asks GitHub whether the integration's GitHub App installation is active, suspended or removed.",
+        "description": "Asks GitHub whether the integration\u0027s GitHub App installation is active, suspended or removed.",
         "operationId": "getConnection",
         "parameters": [
           {
@@ -32519,7 +33423,8 @@
     },
     "/v1/integrations/newrelic/{id}/license-key": {
       "put": {
-        "description": "Creates an API key for a NewRelic integration if it doesn\u0027t exist and updates it otherwise. If the key is updated while the integration is being used by a pipeline, the new key will be picked at pipeline restart, rescaling or an update. Ingestion supports the previous and the updated key for up to 24 hours of a key update. Make sure to change the key used by the agents to send data within 24 hours of an update for a seamless transition",
+        "deprecated": true,
+        "description": "Deprecated: use the license-keys endpoints. Makes the key the integration\u0027s mainKey, checked with New Relic first, and keeps the key it replaces as previousMainKey, which ingestion keeps accepting until it is removed. Every other key in the map stays.",
         "operationId": "upsertNewRelicLicenseKey",
         "parameters": [
           {
@@ -32559,7 +33464,406 @@
             "grepr-oidc": []
           }
         ],
-        "summary": "Creates or updates a NewRelic integration api key",
+        "summary": "Creates or updates a NewRelic integration license key (deprecated)",
+        "tags": [
+          "New Relic Integration"
+        ]
+      }
+    },
+    "/v1/integrations/newrelic/{id}/license-keys": {
+      "delete": {
+        "description": "Removes the keys named by repeated name parameters, which can\u0027t include mainKey, or, with deleteAll\u003dtrue, every key but mainKey. In a map whose mainKey is optional, Datadog\u0027s client tokens, deleteAll\u003dtrue removes mainKey too and empties the map.",
+        "operationId": "deleteNewRelicLicenseKeys",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deleteAll",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "Neither or both of name and deleteAll, or mainKey named"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "The integration, or a named key, doesn\u0027t exist"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Remove keys",
+        "tags": [
+          "New Relic Integration"
+        ]
+      },
+      "get": {
+        "description": "Returns every key in the map, by name, with its masked value and when it was set. The ETag header is the map\u0027s version tag, for If-Match on a later write.",
+        "operationId": "getNewRelicLicenseKeys",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapView"
+                }
+              }
+            },
+            "description": "The keys",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "List the keys",
+        "tags": [
+          "New Relic Integration"
+        ]
+      },
+      "patch": {
+        "description": "Adds the names given or changes their values, and leaves the other keys. A map\u0027s first write must set mainKey.",
+        "operationId": "patchNewRelicLicenseKeys",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Add or change keys",
+        "tags": [
+          "New Relic Integration"
+        ]
+      },
+      "post": {
+        "description": "Copies values between names, reading the map as it was before the request, and generates random values for new names. Generated values are returned once, in this response. Copying a key to mainKey makes it the key Grepr sends with.",
+        "operationId": "postNewRelicLicenseKeys",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyMapPostRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write, and the generated values",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "The integration, or a key copied from, doesn\u0027t exist"
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Copy and generate keys",
+        "tags": [
+          "New Relic Integration"
+        ]
+      },
+      "put": {
+        "description": "Replaces the map with these names and values; it must include mainKey. A name left out is removed, previousMainKey included, which can only be kept at its value.",
+        "operationId": "putNewRelicLicenseKeys",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Replace the keys",
         "tags": [
           "New Relic Integration"
         ]
@@ -33281,6 +34585,405 @@
           }
         ],
         "summary": "Retrieve OTLP integration token in clear text",
+        "tags": [
+          "OpenTelemetry Integration"
+        ]
+      }
+    },
+    "/v1/integrations/otlp/{id}/tokens": {
+      "delete": {
+        "description": "Removes the keys named by repeated name parameters, which can\u0027t include mainKey, or, with deleteAll\u003dtrue, every key but mainKey. In a map whose mainKey is optional, Datadog\u0027s client tokens, deleteAll\u003dtrue removes mainKey too and empties the map.",
+        "operationId": "deleteOtlpTokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deleteAll",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "Neither or both of name and deleteAll, or mainKey named"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "The integration, or a named key, doesn\u0027t exist"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Remove keys",
+        "tags": [
+          "OpenTelemetry Integration"
+        ]
+      },
+      "get": {
+        "description": "Returns every key in the map, by name, with its masked value and when it was set. The ETag header is the map\u0027s version tag, for If-Match on a later write.",
+        "operationId": "getOtlpTokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapView"
+                }
+              }
+            },
+            "description": "The keys",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "List the keys",
+        "tags": [
+          "OpenTelemetry Integration"
+        ]
+      },
+      "patch": {
+        "description": "Adds the names given or changes their values, and leaves the other keys. A map\u0027s first write must set mainKey.",
+        "operationId": "patchOtlpTokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Add or change keys",
+        "tags": [
+          "OpenTelemetry Integration"
+        ]
+      },
+      "post": {
+        "description": "Copies values between names, reading the map as it was before the request, and generates random values for new names. Generated values are returned once, in this response. Copying a key to mainKey makes it the key Grepr sends with.",
+        "operationId": "postOtlpTokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyMapPostRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write, and the generated values",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "The integration, or a key copied from, doesn\u0027t exist"
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Copy and generate keys",
+        "tags": [
+          "OpenTelemetry Integration"
+        ]
+      },
+      "put": {
+        "description": "Replaces the map with these names and values; it must include mainKey. A name left out is removed, previousMainKey included, which can only be kept at its value.",
+        "operationId": "putOtlpTokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Replace the keys",
         "tags": [
           "OpenTelemetry Integration"
         ]
@@ -34585,7 +36288,8 @@
     },
     "/v1/integrations/splunk/{id}/auth-token": {
       "put": {
-        "description": "Creates an HEC API auth token for a Splunk integration if it doesn\u0027t exist and updates it otherwise.  If the key is updated while the integration is being used by a pipeline, the  new key will be picked at pipeline restart, rescaling or an update.  Ingestion supports the previous and the updated key for up to 24 hours of  a key update. Make sure to change the key used by the agents to send data within  24 hours of an update for a seamless transition",
+        "deprecated": true,
+        "description": "Deprecated: use the auth-tokens endpoints. Makes the HEC token the integration\u0027s mainKey, checked with Splunk first, and keeps the token it replaces as previousMainKey, which ingestion keeps accepting until it is removed. Every other token in the map stays. A pipeline using the integration picks up the new token at its restart, rescaling or update.",
         "operationId": "upsertSplunkAuthToken",
         "parameters": [
           {
@@ -34622,7 +36326,406 @@
             "grepr-oidc": []
           }
         ],
-        "summary": "Creates or updates a Splunk integration auth token",
+        "summary": "Creates or updates a Splunk integration auth token (deprecated)",
+        "tags": [
+          "Splunk Integration"
+        ]
+      }
+    },
+    "/v1/integrations/splunk/{id}/auth-tokens": {
+      "delete": {
+        "description": "Removes the keys named by repeated name parameters, which can\u0027t include mainKey, or, with deleteAll\u003dtrue, every key but mainKey. In a map whose mainKey is optional, Datadog\u0027s client tokens, deleteAll\u003dtrue removes mainKey too and empties the map.",
+        "operationId": "deleteSplunkAuthTokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deleteAll",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "Neither or both of name and deleteAll, or mainKey named"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "The integration, or a named key, doesn\u0027t exist"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Remove keys",
+        "tags": [
+          "Splunk Integration"
+        ]
+      },
+      "get": {
+        "description": "Returns every key in the map, by name, with its masked value and when it was set. The ETag header is the map\u0027s version tag, for If-Match on a later write.",
+        "operationId": "getSplunkAuthTokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapView"
+                }
+              }
+            },
+            "description": "The keys",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "List the keys",
+        "tags": [
+          "Splunk Integration"
+        ]
+      },
+      "patch": {
+        "description": "Adds the names given or changes their values, and leaves the other keys. A map\u0027s first write must set mainKey.",
+        "operationId": "patchSplunkAuthTokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Add or change keys",
+        "tags": [
+          "Splunk Integration"
+        ]
+      },
+      "post": {
+        "description": "Copies values between names, reading the map as it was before the request, and generates random values for new names. Generated values are returned once, in this response. Copying a key to mainKey makes it the key Grepr sends with.",
+        "operationId": "postSplunkAuthTokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyMapPostRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write, and the generated values",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "The integration, or a key copied from, doesn\u0027t exist"
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Copy and generate keys",
+        "tags": [
+          "Splunk Integration"
+        ]
+      },
+      "put": {
+        "description": "Replaces the map with these names and values; it must include mainKey. A name left out is removed, previousMainKey included, which can only be kept at its value.",
+        "operationId": "putSplunkAuthTokens",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Replace the keys",
         "tags": [
           "Splunk Integration"
         ]
@@ -35007,7 +37110,8 @@
     },
     "/v1/integrations/sumo/{id}/endpoint": {
       "put": {
-        "description": "Sets the endpoint for a SumoLogic integration if it doesn\u0027t exist and updates it otherwise. If the key is updated while the integration is being used by a pipeline, the new key will be picked at pipeline restart, rescaling or an update. Ingestion supports the previous and the updated key for up to 24 hours of a key update. Make sure to change the key used by the agents to send data within 24 hours of an update for a seamless transition",
+        "deprecated": true,
+        "description": "Deprecated: use the endpoints list at /v1/integrations/sumo/{id}/endpoints. Makes the collector URL the integration\u0027s mainKey, checked for Sumo\u0027s format first, and keeps the URL it replaces as previousMainKey, whose collector code ingestion keeps accepting until it is removed. Every other URL in the map stays. A pipeline using the integration picks up the new URL at its restart, rescaling or update.",
         "operationId": "upsertSumoEndpoint",
         "parameters": [
           {
@@ -35047,7 +37151,406 @@
             "grepr-oidc": []
           }
         ],
-        "summary": "Creates or updates the endpoint for the SumoLogic integration",
+        "summary": "Creates or updates the endpoint for the SumoLogic integration (deprecated)",
+        "tags": [
+          "Sumo Logic Integration"
+        ]
+      }
+    },
+    "/v1/integrations/sumo/{id}/endpoints": {
+      "delete": {
+        "description": "Removes the keys named by repeated name parameters, which can\u0027t include mainKey, or, with deleteAll\u003dtrue, every key but mainKey. In a map whose mainKey is optional, Datadog\u0027s client tokens, deleteAll\u003dtrue removes mainKey too and empties the map.",
+        "operationId": "deleteSumoEndpoints",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "deleteAll",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "Neither or both of name and deleteAll, or mainKey named"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "The integration, or a named key, doesn\u0027t exist"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Remove keys",
+        "tags": [
+          "Sumo Logic Integration"
+        ]
+      },
+      "get": {
+        "description": "Returns every key in the map, by name, with its masked value and when it was set. The ETag header is the map\u0027s version tag, for If-Match on a later write.",
+        "operationId": "getSumoEndpoints",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapView"
+                }
+              }
+            },
+            "description": "The keys",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "List the keys",
+        "tags": [
+          "Sumo Logic Integration"
+        ]
+      },
+      "patch": {
+        "description": "Adds the names given or changes their values, and leaves the other keys. A map\u0027s first write must set mainKey.",
+        "operationId": "patchSumoEndpoints",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Add or change keys",
+        "tags": [
+          "Sumo Logic Integration"
+        ]
+      },
+      "post": {
+        "description": "Copies values between names, reading the map as it was before the request, and generates random values for new names. Generated values are returned once, in this response. Copying a key to mainKey makes it the key Grepr sends with.",
+        "operationId": "postSumoEndpoints",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyMapPostRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write, and the generated values",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "The integration, or a key copied from, doesn\u0027t exist"
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Copy and generate keys",
+        "tags": [
+          "Sumo Logic Integration"
+        ]
+      },
+      "put": {
+        "description": "Replaces the map with these names and values; it must include mainKey. A name left out is removed, previousMainKey included, which can only be kept at its value.",
+        "operationId": "putSumoEndpoints",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "force",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyMapWriteResult"
+                }
+              }
+            },
+            "description": "The keys after the write",
+            "headers": {
+              "ETag": {
+                "description": "The map\u0027s version tag",
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "description": "A rule refused the request, or the vendor refused the new mainKey"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "409": {
+            "description": "Over the key limit, or the keys changed during the vendor check"
+          },
+          "412": {
+            "description": "If-Match names an older version"
+          },
+          "503": {
+            "description": "The secrets store didn\u0027t answer in time; retry"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Replace the keys",
         "tags": [
           "Sumo Logic Integration"
         ]

@@ -43,13 +43,13 @@ var integrationRoutes = map[string]integrationOperations{
 
 // secretEndpoints are the generated calls that write one secret, by type and endpoint.
 var secretEndpoints = map[string]func(*api, context.Context, string, generated.SecretApi, ...generated.RequestEditorFn) (*http.Response, error){
-	"datadog/api-key":        (*api).UpsertDatadogApiKey,
+	"datadog/api-key":        (*api).UpsertDatadogApiKey, //nolint:staticcheck // SA1019: api_key keeps the single-key endpoint until the provider moves to api-key-map (ENGT-7219)
 	"datadog/app-key":        (*api).UpsertDatadogAppKey,
-	"splunk/auth-token":      (*api).UpsertSplunkAuthToken,
+	"splunk/auth-token":      (*api).UpsertSplunkAuthToken, //nolint:staticcheck // SA1019: auth_token keeps the single-token endpoint until the provider moves to auth-tokens (ENGT-7219)
 	"splunk/rest-auth-token": (*api).UpsertSplunkRestAuthToken,
-	"newrelic/license-key":   (*api).UpsertNewRelicLicenseKey,
+	"newrelic/license-key":   (*api).UpsertNewRelicLicenseKey, //nolint:staticcheck // SA1019: license_key keeps the single-key endpoint until the provider moves to license-keys (ENGT-7219)
 	"newrelic/api-key":       (*api).UpsertNewRelicApiKey,
-	"sumo/endpoint":          (*api).UpsertSumoEndpoint,
+	"sumo/endpoint":          (*api).UpsertSumoEndpoint, //nolint:staticcheck // SA1019: endpoint keeps the single-URL endpoint until the provider moves to endpoints (ENGT-7219)
 }
 
 func operationsFor(route string) (integrationOperations, error) {
@@ -155,7 +155,9 @@ func (c *Client) SetDatadogAPIKeys(ctx context.Context, id string, keys generate
 		}
 	}
 	var result Integration
-	err := c.call(false, func(a *api) (*http.Response, error) { return a.SetDatadogApiKeys(ctx, id, keys) }, &result, values...)
+	err := c.call(false, func(a *api) (*http.Response, error) {
+		return a.SetDatadogApiKeys(ctx, id, keys) //nolint:staticcheck // SA1019: api_keys keeps the array endpoint until the provider moves to api-key-map (ENGT-7219)
+	}, &result, values...)
 	if err != nil {
 		return nil, err
 	}
