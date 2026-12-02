@@ -8174,12 +8174,6 @@
       },
       "HumanMemoryEdit": {
         "properties": {
-          "entityTags": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object"
-          },
           "expectedRevision": {
             "format": "int32",
             "type": "integer"
@@ -8218,7 +8212,6 @@
           }
         },
         "required": [
-          "entityTags",
           "expectedRevision",
           "significance",
           "title"
@@ -10523,6 +10516,9 @@
       },
       "LinkMemoryRequest": {
         "properties": {
+          "replacesMemoryId": {
+            "type": "string"
+          },
           "resolution": {
             "type": "string"
           },
@@ -10548,6 +10544,9 @@
       },
       "LinkMemoryResponse": {
         "properties": {
+          "replaced": {
+            "type": "boolean"
+          },
           "textMerged": {
             "type": "boolean"
           }
@@ -12534,12 +12533,6 @@
             "format": "int64",
             "type": "integer"
           },
-          "lockedTagKeys": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "memory": {
             "$ref": "#/components/schemas/MemorySearchResult"
           },
@@ -12713,6 +12706,9 @@
             ],
             "type": "string"
           },
+          "memoryId": {
+            "type": "string"
+          },
           "recencyLabel": {
             "enum": [
               "ACTIVE",
@@ -12767,7 +12763,10 @@
           },
           "tags": {
             "additionalProperties": {
-              "type": "string"
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
             },
             "type": "object"
           },
@@ -18402,19 +18401,15 @@
                 "SYMPTOMS",
                 "ROOT_CAUSE",
                 "RULED_OUT",
-                "RESOLUTION",
-                "ENTITY_TAGS"
+                "RESOLUTION"
               ],
               "type": "string"
             },
             "type": "array",
             "uniqueItems": true
           },
-          "entityTags": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object"
+          "memoryId": {
+            "type": "string"
           },
           "resolution": {
             "type": "string"
@@ -18436,6 +18431,13 @@
           "searchableBySimilarity": {
             "type": "boolean"
           },
+          "signals": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          },
           "significance": {
             "enum": [
               "INCIDENT",
@@ -18453,6 +18455,7 @@
           }
         },
         "required": [
+          "signals",
           "significance",
           "title"
         ],
@@ -18460,9 +18463,6 @@
       },
       "RecordMemoryResponse": {
         "properties": {
-          "alreadyRecorded": {
-            "type": "boolean"
-          },
           "memoryId": {
             "type": "string"
           },
