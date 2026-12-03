@@ -21595,7 +21595,7 @@
           },
           "longRunningTraceSamplingRate": {
             "default": 0.0,
-            "description": "Sampling rate for traces that keep receiving spans for longer than maxSessionLength. These traces are labeled long_running.",
+            "description": "Sampling rate for traces that run long: traces cut at the Max Session Length, and, when long-trace handling is on, at least this rate for kinds of traces that pause and resume.",
             "example": 0.1,
             "exclusiveMaximum": false,
             "exclusiveMinimum": false,
@@ -21604,6 +21604,13 @@
             "minimum": 0.0,
             "title": "Long-Running Trace Sampling Rate",
             "type": "number"
+          },
+          "longTraceHandlingEnabled": {
+            "default": false,
+            "description": "When on, spans that arrive after a trace\u0027s sampling decision follow that decision, a later error can keep a dropped trace, and kinds of traces that pause and resume are sampled at no less than the Long-Running rate. A trace with an error is sampled at the error rate even when it runs past the Max Session Length. Off by default.",
+            "example": true,
+            "title": "Long-Trace Handling",
+            "type": "boolean"
           },
           "maxSessionLength": {
             "default": "PT1M",
