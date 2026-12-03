@@ -6023,7 +6023,7 @@
             "type": "integer"
           },
           "retryDelay": {
-            "default": "PT4S",
+            "default": "PT8S",
             "description": "The first retry\u0027s longest wait, up to a day: it waits between half of this and this, and each later retry doubles both, up to maxRetryDelay, as the Datadog Agent backs off. Zero retries at once.",
             "example": "PT20.345S",
             "format": "ISO-8601",
@@ -21621,7 +21621,14 @@
           },
           "maxTraceDelay": {
             "default": "PT20S",
-            "description": "How long to wait for another span of a trace before treating the trace as complete. Traces whose spans arrive further apart may be treated as incomplete. Larger values delay forwarding traces by up to that amount.",
+            "description": "How long to wait for another span of a trace before treating the trace as complete, while the trace\u0027s root span hasn\u0027t arrived. Traces whose spans arrive further apart may be treated as incomplete. Larger values delay forwarding traces by up to that amount.",
+            "example": "PT20.345S",
+            "format": "ISO-8601",
+            "type": "string"
+          },
+          "maxTraceDelayAfterRoot": {
+            "default": "PT8S",
+            "description": "Once a trace\u0027s root span has arrived, how long to wait for another span before treating the trace as complete. Traces whose root span hasn\u0027t arrived keep waiting maxTraceDelay. Has no effect when not shorter than maxTraceDelay.",
             "example": "PT20.345S",
             "format": "ISO-8601",
             "type": "string"
