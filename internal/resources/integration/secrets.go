@@ -25,11 +25,13 @@ type secretWriter struct {
 // put writes one secret when it is configured and differs from state. A
 // secret removed from configuration is relinquished: the remote value stays.
 func (w *secretWriter) put(endpoint string, desired types.String, current *types.String) {
-	if w.diags.HasError() {
+	// Relinquishing makes no call, so it happens after a failure too: state then
+	// no longer claims a value the keys' write may have replaced.
+	if desired.IsNull() {
+		*current = desired
 		return
 	}
-	if desired.IsNull() || desired.Equal(*current) {
-		*current = desired
+	if w.diags.HasError() || desired.Equal(*current) {
 		return
 	}
 	w.attempted = true

@@ -13,9 +13,12 @@ variable "datadog_api_key" {
 }
 
 resource "grepr_datadog_integration" "datadog" {
-  name    = "terraform_datadog"
-  site    = "datadoghq.com"
-  api_key = var.datadog_api_key
+  name = "terraform_datadog"
+  site = "datadoghq.com"
+
+  keys = {
+    mainKey = var.datadog_api_key
+  }
 }
 
 resource "grepr_data_warehouse_integration" "warehouse" {

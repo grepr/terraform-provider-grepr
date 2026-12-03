@@ -88,6 +88,15 @@ func teamsFor(ctx context.Context, planned types.Set, diags *diag.Diagnostics) [
 // secretsNote ends each resource description that has secrets.
 const secretsNote = "Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run `terraform untaint` and apply again to retry the secret without replacing the integration."
 
+// keyManagementURL is the docs page that explains an integration's keys. The attribute
+// descriptions link its sections instead of repeating them.
+const keyManagementURL = "https://docs.grepr.ai/integrations/key-management"
+
+// keyManagementNote ends the description of a resource with keys. It says how keys differ from the
+// other secrets, which secretsNote says Terraform stops managing without deleting, and sends a
+// reader to the page that explains them.
+const keyManagementNote = "A key is different from the other secrets: removing a name other than `mainKey` from `keys` or `generated_keys` deletes that key from the integration. To learn how the keys work and how to add, generate, rotate, and remove them, see [Manage the keys of an integration](" + keyManagementURL + ")."
+
 func secretAttribute(description string) schema.StringAttribute {
 	return schema.StringAttribute{Optional: true, Sensitive: true, MarkdownDescription: description}
 }

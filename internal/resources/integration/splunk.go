@@ -8,6 +8,7 @@ import (
 
 type SplunkModel struct {
 	Common
+	KeyMapModel
 	SplunkHost    types.String `tfsdk:"splunk_host"`
 	IngestHost    types.String `tfsdk:"ingest_host"`
 	IngestPort    types.String `tfsdk:"ingest_port"`
@@ -18,6 +19,11 @@ type SplunkModel struct {
 	Secure        types.Bool   `tfsdk:"secure"`
 	AuthToken     types.String `tfsdk:"auth_token"`
 	RestAuthToken types.String `tfsdk:"rest_auth_token"`
+}
+
+var splunkTokens = keyCredential{
+	Route: "splunk/auth-tokens", Keys: "keys", Generated: "generated_keys", Values: "generated_key_values",
+	What: "HTTP Event Collector tokens", DeprecatedAttributes: []string{"auth_token"},
 }
 
 var NewSplunkResource = newResource(Kind[SplunkModel, generated.Splunk]{
@@ -32,9 +38,10 @@ var NewSplunkResource = newResource(Kind[SplunkModel, generated.Splunk]{
 		"web_host":        schema.StringAttribute{Optional: true, MarkdownDescription: "Host for the Splunk web UI, used to link to backfilled logs. Set together with `ingest_host`."},
 		"web_port":        defaultedString("Web UI port. The server defaults it to `443`."),
 		"secure":          defaultedBool("Verify the Splunk endpoints' TLS certificates. Requests always use HTTPS; `false` accepts self-signed certificates. The server defaults it to `true`."),
-		"auth_token":      secretAttribute("HTTP Event Collector token, validated against the ingestion endpoint."),
+		"auth_token":      splunkTokens.deprecatedKey("HTTP Event Collector token, validated against the ingestion endpoint."),
 		"rest_auth_token": secretAttribute("REST API token, validated against the REST endpoint."),
 	},
+	KeyMaps: []keyCredential{splunkTokens},
 	ClearReadOnly: func(p *generated.Splunk) {
 		p.AuthToken, p.RestAuthToken, p.Exceptions = nil, nil, nil
 	},
@@ -60,6 +67,7 @@ var NewSplunkResource = newResource(Kind[SplunkModel, generated.Splunk]{
 		m.Secure = boolValue(p.Secure)
 	},
 	WriteSecrets: func(w *secretWriter, plan SplunkModel, next *SplunkModel) {
+		w.keyMap(splunkTokens, &plan.KeyMapModel, &next.KeyMapModel)
 		w.put("auth-token", plan.AuthToken, &next.AuthToken)
 		w.put("rest-auth-token", plan.RestAuthToken, &next.RestAuthToken)
 	},

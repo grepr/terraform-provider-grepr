@@ -53,3 +53,27 @@ output-options:
     - getOtlpToken
     - upsertOtlpSecretHeader
     - deleteOtlpSecretHeader
+    - getDatadogApiKeyMap
+    - patchDatadogApiKeyMap
+    - postDatadogApiKeyMap
+    - deleteDatadogApiKeyMap
+    - getDatadogClientTokens
+    - patchDatadogClientTokens
+    - postDatadogClientTokens
+    - deleteDatadogClientTokens
+    - getNewRelicLicenseKeys
+    - patchNewRelicLicenseKeys
+    - postNewRelicLicenseKeys
+    - deleteNewRelicLicenseKeys
+    - getOtlpTokens
+    - patchOtlpTokens
+    - postOtlpTokens
+    - deleteOtlpTokens
+    - getSplunkAuthTokens
+    - patchSplunkAuthTokens
+    - postSplunkAuthTokens
+    - deleteSplunkAuthTokens
+    - getSumoEndpoints
+    - patchSumoEndpoints
+    - postSumoEndpoints
+    - deleteSumoEndpoints

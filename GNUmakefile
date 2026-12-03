@@ -55,6 +55,11 @@ clean:
 docs:
 	go generate ./...
 
+.PHONY: validate-docs
+validate-docs: docs
+	@git diff --exit-code docs/ || (echo "The provider docs are out of date. Run 'make docs' and commit." && exit 1)
+	@test -z "$$(git ls-files --others --exclude-standard docs/)" || (git ls-files --others --exclude-standard docs/ && echo "The provider docs have new files. Run 'make docs' and commit." && exit 1)
+
 .PHONY: deps
 deps:
 	go mod download

@@ -3,12 +3,12 @@
 page_title: "grepr_otlp_integration Resource - grepr"
 subcategory: ""
 description: |-
-  Manages an OTLP integration, used by pipelines to send logs and traces to an OTLP/HTTP endpoint. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run terraform untaint and apply again to retry the secret without replacing the integration.
+  Manages an OTLP integration, used by pipelines to send logs and traces to an OTLP/HTTP endpoint. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run terraform untaint and apply again to retry the secret without replacing the integration. A key is different from the other secrets: removing a name other than mainKey from keys or generated_keys deletes that key from the integration. To learn how the keys work and how to add, generate, rotate, and remove them, see Manage the keys of an integration https://docs.grepr.ai/integrations/key-management.
 ---
 
 # grepr_otlp_integration (Resource)
 
-Manages an OTLP integration, used by pipelines to send logs and traces to an OTLP/HTTP endpoint. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run `terraform untaint` and apply again to retry the secret without replacing the integration.
+Manages an OTLP integration, used by pipelines to send logs and traces to an OTLP/HTTP endpoint. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run `terraform untaint` and apply again to retry the secret without replacing the integration. A key is different from the other secrets: removing a name other than `mainKey` from `keys` or `generated_keys` deletes that key from the integration. To learn how the keys work and how to add, generate, rotate, and remove them, see [Manage the keys of an integration](https://docs.grepr.ai/integrations/key-management).
 
 ## Example Usage
 
@@ -18,6 +18,8 @@ variable "otlp_auth_header" {
   sensitive = true
 }
 
+# Grepr makes the main ingest token when it creates the integration, and
+# generates a token for each name in generated_keys.
 resource "grepr_otlp_integration" "main" {
   name     = "production_otlp"
   endpoint = "https://otlp.example.com"
@@ -26,10 +28,17 @@ resource "grepr_otlp_integration" "main" {
   secret_headers = {
     Authorization = var.otlp_auth_header
   }
+
+  generated_keys = ["team_a", "team_b"]
 }
 
-output "otlp_ingestion_token" {
+output "otlp_main_token" {
   value     = grepr_otlp_integration.main.ingestion_token
+  sensitive = true
+}
+
+output "otlp_team_a_token" {
+  value     = grepr_otlp_integration.main.generated_key_values["team_a"]
   sensitive = true
 }
 ```
@@ -45,7 +54,9 @@ output "otlp_ingestion_token" {
 ### Optional
 
 - `attribute_headers` (Attributes List) Headers whose values come from each event's attributes. (see [below for nested schema](#nestedatt--attribute_headers))
+- `generated_keys` (Set of String) Names of ingest tokens whose values Grepr generates, so Terraform never sends a value for them. A name that is new is generated once, and its value is in `generated_key_values`; a name the integration already holds is adopted as it is. To learn how to replace a generated key, see [Rotate a key that only your agents use](https://docs.grepr.ai/integrations/key-management#rotate-agent-key).
 - `headers` (Attributes List) Non-secret HTTP headers sent with every request. A name may repeat to send several values. (see [below for nested schema](#nestedatt--headers))
+- `keys` (Map of String, Sensitive) The ingest tokens you provide, by name. Setting `keys` or `generated_keys` makes Terraform manage the ingest tokens: it adds, changes and removes keys until the integration holds exactly the names in `keys` and `generated_keys`. Names added outside Terraform are removed the next time you change `keys` or `generated_keys`, and not before: a plan doesn't read the keys. Grepr makes `mainKey` when it creates the integration, and keeps it unless you give it in `keys`, which replaces it; no pipeline sends it, and `ingestion_token` holds its value. The API never returns a value, so a value changed outside Terraform is not detected. To learn what to do when an apply fails partway, see [If an apply fails partway](https://docs.grepr.ai/integrations/key-management#tf-keys-failure).
 - `logs_endpoint` (String) Full URL for logs, overriding the one derived from `endpoint`.
 - `output_encoding` (String) Request encoding, `proto` or `json` in lowercase. The server defaults it to `proto`. Removing it from the configuration keeps the current value.
 - `secret_headers` (Map of String, Sensitive) Secret HTTP headers by exact name, such as `Authorization`. Removing a header from this map deletes it remotely; removing the whole attribute stops managing the headers without deleting them. Headers this resource never managed are left alone.
@@ -55,8 +66,9 @@ output "otlp_ingestion_token" {
 ### Read-Only
 
 - `created_at` (String) Creation timestamp.
+- `generated_key_values` (Map of String, Sensitive) The values Grepr generated for `generated_keys`, by name. Grepr returns a generated value once, so a name that was adopted has none. It stays as it is until `generated_keys` changes, and is known after the apply that changes it.
 - `id` (String) Integration ID.
-- `ingestion_token` (String, Sensitive) Token generated at creation that senders present to Grepr. Stored in state. After an import it is read once from an endpoint that requires edit access and is audit-logged.
+- `ingestion_token` (String, Sensitive) Token generated at creation that senders present to Grepr: the integration's `mainKey`. It follows `mainKey` when `keys` gives it. Stored in state. After an import, or a failed write of `mainKey`, it is read once from an endpoint that requires edit access and is audit-logged; right after another server replica rotated the token, that read can return the previous one for as long as the server caches it.
 - `organization_id` (String) Organization owning the integration.
 - `updated_at` (String) Last update timestamp.
 - `version` (Number) Integration version used for optimistic locking.

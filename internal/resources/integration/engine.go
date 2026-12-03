@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/grepr/terraform-provider-grepr/internal/client"
@@ -30,6 +31,10 @@ type API interface {
 	DeleteSecretHeader(ctx context.Context, id, name string) error
 	GetIngestionToken(ctx context.Context, id string) (string, error)
 	SetDatadogAPIKeys(ctx context.Context, id string, keys generated.SetApiKeysRequest) (*client.Integration, error)
+	GetKeyMap(ctx context.Context, credential, id string) (*client.KeyMap, error)
+	PatchKeyMap(ctx context.Context, credential, id, etag string, keys map[string]string) (*client.KeyMap, error)
+	PostKeyMap(ctx context.Context, credential, id, etag string, generate []string) (*client.KeyMap, error)
+	DeleteKeyMap(ctx context.Context, credential, id, etag string, names []string, all bool) (*client.KeyMap, error)
 }
 
 // Kind declares one integration type. The engine owns the lifecycle; a kind
@@ -44,6 +49,9 @@ type Kind[M, P any] struct {
 	Name        string
 	Description string
 	Attributes  map[string]schema.Attribute
+	// KeyMaps are the credentials that hold a map of keys. Their attributes are
+	// added to Attributes, and WriteSecrets writes them with secretWriter.keyMap.
+	KeyMaps []keyCredential
 	// ClearReadOnly removes the fields the server fills on reads and rejects on
 	// writes. Optional.
 	ClearReadOnly func(*P)
@@ -69,9 +77,11 @@ type integrationResource[M, P any] struct {
 }
 
 var (
-	_ API                              = (*client.Client)(nil)
-	_ resource.ResourceWithConfigure   = &integrationResource[DatadogModel, generated.Datadog]{}
-	_ resource.ResourceWithImportState = &integrationResource[DatadogModel, generated.Datadog]{}
+	_ API                                 = (*client.Client)(nil)
+	_ resource.ResourceWithConfigure      = &integrationResource[DatadogModel, generated.Datadog]{}
+	_ resource.ResourceWithImportState    = &integrationResource[DatadogModel, generated.Datadog]{}
+	_ resource.ResourceWithValidateConfig = &integrationResource[DatadogModel, generated.Datadog]{}
+	_ resource.ResourceWithModifyPlan     = &integrationResource[DatadogModel, generated.Datadog]{}
 )
 
 func newResource[M, P any](kind Kind[M, P]) func() resource.Resource {
@@ -99,7 +109,33 @@ func (r *integrationResource[M, P]) Metadata(_ context.Context, req resource.Met
 func (r *integrationResource[M, P]) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	attributes := commonAttributes()
 	maps.Copy(attributes, r.kind.Attributes)
-	resp.Schema = schema.Schema{MarkdownDescription: r.kind.Description, Attributes: attributes}
+	for _, credential := range r.kind.KeyMaps {
+		maps.Copy(attributes, credential.attributes())
+	}
+	description := r.kind.Description
+	if len(r.kind.KeyMaps) > 0 {
+		description += " " + keyManagementNote
+	}
+	resp.Schema = schema.Schema{MarkdownDescription: description, Attributes: attributes}
+}
+
+func (r *integrationResource[M, P]) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	for _, credential := range r.kind.KeyMaps {
+		credential.validate(ctx, req.Config, &resp.Diagnostics)
+	}
+}
+
+func (r *integrationResource[M, P]) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+	planGeneratedValues(ctx, r.kind.KeyMaps, req, resp)
+	if req.State.Raw.IsNull() {
+		return
+	}
+	for _, credential := range r.kind.KeyMaps {
+		credential.warnWhenManaged(ctx, req.State, req.Plan, &resp.Diagnostics)
+	}
 }
 
 func (r *integrationResource[M, P]) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
@@ -299,6 +335,15 @@ func (r *integrationResource[M, P]) remember(ctx context.Context, private privat
 	return settings
 }
 
+// secretAttributes are the attributes the kind's secrets and key maps own.
+func (r *integrationResource[M, P]) secretAttributes() []string {
+	names := slices.Clone(r.kind.SecretAttributes)
+	for _, credential := range r.kind.KeyMaps {
+		names = append(names, credential.Keys, credential.Generated, credential.Values)
+	}
+	return names
+}
+
 // planWithSecrets returns the planned model with the kind's secret attributes
 // taken from prior state, or null when there is no prior state.
 func (r *integrationResource[M, P]) planWithSecrets(ctx context.Context, plan tfsdk.Plan, prior *tfsdk.State, diags *diag.Diagnostics) M {
@@ -316,7 +361,7 @@ func (r *integrationResource[M, P]) planWithSecrets(ctx context.Context, plan tf
 		}
 	}
 	attributeTypes := plan.Raw.Type().(tftypes.Object).AttributeTypes
-	for _, name := range r.kind.SecretAttributes {
+	for _, name := range r.secretAttributes() {
 		if previous, ok := priorValues[name]; ok {
 			values[name] = previous
 		} else {
@@ -349,7 +394,7 @@ func (r *integrationResource[M, P]) fillDerivedSettings(ctx context.Context, pla
 		return
 	}
 	for _, name := range sortedKeys(r.kind.Attributes) {
-		if !values[name].IsKnown() && !isSecret(r.kind.SecretAttributes, name) {
+		if !values[name].IsKnown() && !isSecret(r.secretAttributes(), name) {
 			values[name] = chosenValues[name]
 		}
 	}

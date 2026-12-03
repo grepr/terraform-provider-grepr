@@ -114,6 +114,8 @@ You can also configure the provider using environment variables:
 - [`grepr_dataset`](docs/resources/dataset.md): dataset creation, rename, access, import, and deletion.
 - [`grepr_pipeline`](docs/resources/pipeline.md): streaming pipeline lifecycle.
 
+Each integration credential that agents send with holds a list of named keys. Set `keys` to keep several keys, such as a key for each team, and `generated_keys` to have Grepr generate keys for your agents, whose values Terraform returns in the sensitive `generated_key_values` attribute. The earlier attributes (`api_key`, `api_keys`, `license_key`, `auth_token`, and `endpoint`) are deprecated. To learn more, see [Manage the keys of an integration](https://docs.grepr.ai/integrations/key-management#terraform).
+
 The [complete stack example](examples/complete-stack/main.tf) connects integrations, a dataset, and a pipeline through resource references. Terraform waits for integration creation and secret setup before creating dependents. Protect your state backend: sensitive credentials remain in state.
 
 ### grepr_pipeline

@@ -4,11 +4,9 @@ import (
 	"context"
 
 	"github.com/grepr/terraform-provider-grepr/internal/client/generated"
-	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -33,8 +31,8 @@ func apiKeyType() types.ObjectType {
 func apiKeysAttribute() schema.Attribute {
 	return schema.MapNestedAttribute{
 		Optional:            true,
-		Validators:          []validator.Map{mapvalidator.NoNullValues(), mapvalidator.ConflictsWith(path.MatchRoot("api_key")), apiKeysValidator{}},
-		MarkdownDescription: "The integration's entire API key set, keyed by stable labels; reordering does not rotate keys, but renaming a label re-creates that key under a new ID. Keys added outside Terraform are removed the next time Terraform writes the set. Exactly one entry sets `send_key`. Holds 1–64 entries, and the organization's key quota (10 by default) also applies. Removing the attribute stops managing the set without deleting keys. Conflicts with `api_key`.",
+		Validators:          []validator.Map{apiKeysValidator{}},
+		MarkdownDescription: "The integration's entire API key set, keyed by stable labels; reordering does not rotate keys, but renaming a label re-creates that key under a new ID. Keys added outside Terraform are removed the next time Terraform writes the set. Exactly one entry sets `send_key`. Holds 1–64 entries, and the organization's key quota (10 by default) also applies. Removing the attribute stops managing the set without deleting keys. Deprecated: use `keys`. Conflicts with `api_key`, `keys` and `generated_keys`.",
 		NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{
 			"key_id":   schema.StringAttribute{Optional: true, Computed: true, Validators: []validator.String{stringvalidator.LengthAtLeast(1)}, PlanModifiers: []planmodifier.String{stringplanmodifier.UseNonNullStateForUnknown()}, MarkdownDescription: "Existing key ID, or the ID the server assigns to a new key. Omit it for a new key."},
 			"value":    schema.StringAttribute{Optional: true, Sensitive: true, MarkdownDescription: "Plaintext key. Required for a new key; omit to keep an existing key by `key_id`."},
@@ -77,11 +75,11 @@ func remoteKeys(views *[]generated.IngestKeyView) []generated.IngestKeyView {
 // entry without a key_id is added again and any key the request omits is
 // removed.
 func (w *secretWriter) apiKeys(desired types.Map, current *types.Map) {
-	if w.diags.HasError() {
-		return
-	}
 	if desired.IsNull() {
 		*current = desired
+		return
+	}
+	if w.diags.HasError() {
 		return
 	}
 	keys := keyValues(w.ctx, desired, w.diags)
@@ -137,7 +135,10 @@ func (w *secretWriter) apiKeys(desired types.Map, current *types.Map) {
 
 // apiKeysValidator rejects a key set the server would silently reinterpret:
 // it picks the send key itself when none or several are marked, which
-// Terraform would then report as an inconsistent result.
+// Terraform would then report as an inconsistent result. It also rejects a
+// null entry. Its errors point at no attribute: Terraform prints the source
+// line of one that a diagnostic points at, and the keys written there as
+// literals with it.
 type apiKeysValidator struct{}
 
 func (apiKeysValidator) Description(context.Context) string {
@@ -150,8 +151,14 @@ func (apiKeysValidator) ValidateMap(ctx context.Context, req validator.MapReques
 		return
 	}
 	sendCount := 0
-	for _, element := range req.ConfigValue.Elements() {
-		if element.IsNull() || element.IsUnknown() {
+	for label, element := range req.ConfigValue.Elements() {
+		if element.IsNull() {
+			// No attribute path, as below: the error of `mapvalidator.NoNullValues` would print the
+			// source line of the entry, which can hold the other entries' values.
+			resp.Diagnostics.AddError("A key is null", "The entry `"+label+"` of `api_keys` is null.")
+			return
+		}
+		if element.IsUnknown() {
 			return
 		}
 		var key APIKey
@@ -164,6 +171,7 @@ func (apiKeysValidator) ValidateMap(ctx context.Context, req validator.MapReques
 		}
 	}
 	if sendCount != 1 {
-		resp.Diagnostics.AddAttributeError(req.Path, "Invalid send key", "Exactly one API key must set send_key = true.")
+		// No attribute path: Terraform would print the source line of `api_keys`, with its values.
+		resp.Diagnostics.AddError("Invalid send key", "Exactly one API key must set send_key = true.")
 	}
 }

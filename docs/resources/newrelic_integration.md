@@ -3,12 +3,12 @@
 page_title: "grepr_newrelic_integration Resource - grepr"
 subcategory: ""
 description: |-
-  Manages a New Relic integration. Keys are always validated with New Relic when saved. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run terraform untaint and apply again to retry the secret without replacing the integration.
+  Manages a New Relic integration. Keys are always validated with New Relic when saved. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run terraform untaint and apply again to retry the secret without replacing the integration. A key is different from the other secrets: removing a name other than mainKey from keys or generated_keys deletes that key from the integration. To learn how the keys work and how to add, generate, rotate, and remove them, see Manage the keys of an integration https://docs.grepr.ai/integrations/key-management.
 ---
 
 # grepr_newrelic_integration (Resource)
 
-Manages a New Relic integration. Keys are always validated with New Relic when saved. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run `terraform untaint` and apply again to retry the secret without replacing the integration.
+Manages a New Relic integration. Keys are always validated with New Relic when saved. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run `terraform untaint` and apply again to retry the secret without replacing the integration. A key is different from the other secrets: removing a name other than `mainKey` from `keys` or `generated_keys` deletes that key from the integration. To learn how the keys work and how to add, generate, rotate, and remove them, see [Manage the keys of an integration](https://docs.grepr.ai/integrations/key-management).
 
 ## Example Usage
 
@@ -18,10 +18,23 @@ variable "newrelic_license_key" {
   sensitive = true
 }
 
+variable "newrelic_lambda_license_key" {
+  type      = string
+  sensitive = true
+}
+
+# Several license keys, all accepted for inbound data. mainKey is the key Grepr
+# sends data to New Relic with. Grepr generates a key named staging_agents for agents.
 resource "grepr_newrelic_integration" "main" {
-  name        = "production_newrelic"
-  site        = "newrelic.com"
-  license_key = var.newrelic_license_key
+  name = "production_newrelic"
+  site = "newrelic.com"
+
+  keys = {
+    mainKey = var.newrelic_license_key
+    lambda  = var.newrelic_lambda_license_key
+  }
+
+  generated_keys = ["staging_agents"]
 }
 ```
 
@@ -38,13 +51,16 @@ resource "grepr_newrelic_integration" "main" {
 - `account_id` (String) New Relic account ID.
 - `api_key` (String, Sensitive) User API key used to read from New Relic.
 - `dashboard_freshness_window` (String) Import only dashboards viewed within this ISO-8601 duration, written in the server's form such as `PT672H` for 28 days, its default; another spelling shows as a change. Removing it from the configuration keeps the current value.
-- `license_key` (String, Sensitive) License key used to send logs to New Relic.
+- `generated_keys` (Set of String) Names of license keys whose values Grepr generates, so Terraform never sends a value for them. A name that is new is generated once, and its value is in `generated_key_values`; a name the integration already holds is adopted as it is. To learn how to replace a generated key, see [Rotate a key that only your agents use](https://docs.grepr.ai/integrations/key-management#rotate-agent-key).
+- `keys` (Map of String, Sensitive) The license keys you provide, by name. Setting `keys` or `generated_keys` makes Terraform manage the license keys: it adds, changes and removes keys until the integration holds exactly the names in `keys` and `generated_keys`. Names added outside Terraform are removed the next time you change `keys` or `generated_keys`, and not before: a plan doesn't read the keys. `keys` must include `mainKey`, the key Grepr sends to the vendor with. The API never returns a value, so a value changed outside Terraform is not detected. To learn what to do when an apply fails partway, see [If an apply fails partway](https://docs.grepr.ai/integrations/key-management#tf-keys-failure).
+- `license_key` (String, Sensitive) License key used to send logs to New Relic. Deprecated: use `keys`. Conflicts with `keys` and `generated_keys`.
 - `private_link` (Boolean) Connect through AWS PrivateLink. The server defaults it to `false`. Removing it from the configuration keeps the current value.
 - `team_ids` (Set of String) Team IDs with access. Omit to keep the current teams; an empty set clears them.
 
 ### Read-Only
 
 - `created_at` (String) Creation timestamp.
+- `generated_key_values` (Map of String, Sensitive) The values Grepr generated for `generated_keys`, by name. Grepr returns a generated value once, so a name that was adopted has none. It stays as it is until `generated_keys` changes, and is known after the apply that changes it.
 - `id` (String) Integration ID.
 - `organization_id` (String) Organization owning the integration.
 - `updated_at` (String) Last update timestamp.

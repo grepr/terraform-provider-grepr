@@ -2,11 +2,13 @@ package client
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +20,11 @@ const maxErrorMessageLength = 1000
 
 // mayHaveCompleted warns that a failed write's outcome is unknown.
 const mayHaveCompleted = "The change may have been applied; refresh, and import the resource if it exists, before retrying"
+
+// keyMapMayHaveCompleted is the same for a write to a key map, whose integration
+// exists: the next apply reads the keys before it writes, and each write names
+// the version it applies to, so applying again can't apply a write twice.
+const keyMapMayHaveCompleted = "The change may have been applied; apply again, which reads the keys before it writes"
 
 // sentError marks a failure once a request was attempted, when the server may
 // have acted on it (even a refused connection can follow a redirect from a
@@ -57,9 +64,16 @@ func (c *Client) newAPI() (*generated.Client, error) {
 // outlast the client timeout). Error messages keep the server's explanation
 // with every submitted secret redacted.
 func (c *Client) call(read bool, send func(*generated.Client) (*http.Response, error), result any, secrets ...string) error {
+	_, err := c.exchange(read, mayHaveCompleted, send, result, secrets...)
+	return err
+}
+
+// exchange is call that also returns the response's headers, and says what to
+// do when a failed write's outcome is unknown.
+func (c *Client) exchange(read bool, completed string, send func(*generated.Client) (*http.Response, error), result any, secrets ...string) (http.Header, error) {
 	api, err := c.newAPI()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var resp *http.Response
 	for attempt := 0; ; attempt++ {
@@ -78,9 +92,9 @@ func (c *Client) call(read bool, send func(*generated.Client) (*http.Response, e
 		message := redact(err.Error(), secrets)
 		var sent *sentError
 		if read || !errors.As(err, &sent) {
-			return errors.New(message)
+			return nil, errors.New(message)
 		}
-		return fmt.Errorf("%s. %s", message, mayHaveCompleted)
+		return nil, fmt.Errorf("%s. %s", message, completed)
 	}
 	var raw json.RawMessage
 	if err := handleResponse(resp, &raw); err != nil {
@@ -90,26 +104,26 @@ func (c *Client) call(read bool, send func(*generated.Client) (*http.Response, e
 			// A server error can follow a committed write, e.g. a create that saved
 			// the integration and then failed to provision its topics.
 			if !read && apiErr.StatusCode >= 500 {
-				message += ". " + mayHaveCompleted
+				message += ". " + completed
 			}
-			return &APIError{StatusCode: apiErr.StatusCode, Message: message}
+			return nil, &APIError{StatusCode: apiErr.StatusCode, Message: message}
 		}
 		message := fmt.Sprintf("%s %s returned an unreadable response: %s", resp.Request.Method, resp.Request.URL.Path, redact(err.Error(), secrets))
 		if !read {
-			message += ". " + mayHaveCompleted
+			message += ". " + completed
 		}
-		return errors.New(message)
+		return nil, errors.New(message)
 	}
 	if result == nil || len(raw) == 0 {
-		return nil
+		return resp.Header, nil
 	}
 	// Numbers stay json.Number so large integers in payloads are not rounded.
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	if err := decoder.Decode(result); err != nil {
-		return fmt.Errorf("%s %s returned an unexpected response: %w", resp.Request.Method, resp.Request.URL.Path, err)
+		return nil, fmt.Errorf("%s %s returned an unexpected response: %w", resp.Request.Method, resp.Request.URL.Path, err)
 	}
-	return nil
+	return resp.Header, nil
 }
 
 func errorMessage(apiErr *APIError, secrets []string) string {
@@ -125,9 +139,10 @@ func errorMessage(apiErr *APIError, secrets []string) string {
 }
 
 // redact removes each secret in its raw and JSON-escaped forms, since servers
-// may echo submitted values either way.
+// may echo submitted values either way. The longest go first, so a secret that
+// is part of another doesn't leave the rest of that one behind.
 func redact(message string, secrets []string) string {
-	for _, secret := range secrets {
+	for _, secret := range slices.SortedFunc(slices.Values(secrets), func(a, b string) int { return cmp.Compare(len(b), len(a)) }) {
 		if secret == "" {
 			continue
 		}

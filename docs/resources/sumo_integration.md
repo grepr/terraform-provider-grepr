@@ -3,12 +3,12 @@
 page_title: "grepr_sumo_integration Resource - grepr"
 subcategory: ""
 description: |-
-  Manages a Sumo Logic integration. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run terraform untaint and apply again to retry the secret without replacing the integration.
+  Manages a Sumo Logic integration. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run terraform untaint and apply again to retry the secret without replacing the integration. A key is different from the other secrets: removing a name other than mainKey from keys or generated_keys deletes that key from the integration. To learn how the keys work and how to add, generate, rotate, and remove them, see Manage the keys of an integration https://docs.grepr.ai/integrations/key-management.
 ---
 
 # grepr_sumo_integration (Resource)
 
-Manages a Sumo Logic integration. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run `terraform untaint` and apply again to retry the secret without replacing the integration.
+Manages a Sumo Logic integration. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run `terraform untaint` and apply again to retry the secret without replacing the integration. A key is different from the other secrets: removing a name other than `mainKey` from `keys` or `generated_keys` deletes that key from the integration. To learn how the keys work and how to add, generate, rotate, and remove them, see [Manage the keys of an integration](https://docs.grepr.ai/integrations/key-management).
 
 ## Example Usage
 
@@ -18,9 +18,14 @@ variable "sumo_collector_url" {
   sensitive = true
 }
 
+# mainKey is the collector URL Grepr sends data to Sumo Logic with. Add more
+# collector URLs, or names for Grepr to generate in generated_keys, for other senders.
 resource "grepr_sumo_integration" "main" {
-  name     = "production_sumo"
-  endpoint = var.sumo_collector_url
+  name = "production_sumo"
+
+  keys = {
+    mainKey = var.sumo_collector_url
+  }
 }
 ```
 
@@ -33,12 +38,15 @@ resource "grepr_sumo_integration" "main" {
 
 ### Optional
 
-- `endpoint` (String, Sensitive) HTTP collector URL. It embeds the collector's secret code, so it is handled as a secret; the server validates its format.
+- `endpoint` (String, Sensitive) HTTP collector URL. It embeds the collector's secret code, so it is handled as a secret; the server validates its format. Deprecated: use `keys`. Conflicts with `keys` and `generated_keys`.
+- `generated_keys` (Set of String) Names of collector URLs whose values Grepr generates, so Terraform never sends a value for them. A name that is new is generated once, and its value is in `generated_key_values`; a name the integration already holds is adopted as it is. To learn how to replace a generated key, see [Rotate a key that only your agents use](https://docs.grepr.ai/integrations/key-management#rotate-agent-key).
+- `keys` (Map of String, Sensitive) The collector URLs you provide, by name. Setting `keys` or `generated_keys` makes Terraform manage the collector URLs: it adds, changes and removes keys until the integration holds exactly the names in `keys` and `generated_keys`. Names added outside Terraform are removed the next time you change `keys` or `generated_keys`, and not before: a plan doesn't read the keys. `keys` must include `mainKey`, the key Grepr sends to the vendor with. The API never returns a value, so a value changed outside Terraform is not detected. To learn what to do when an apply fails partway, see [If an apply fails partway](https://docs.grepr.ai/integrations/key-management#tf-keys-failure).
 - `team_ids` (Set of String) Team IDs with access. Omit to keep the current teams; an empty set clears them.
 
 ### Read-Only
 
 - `created_at` (String) Creation timestamp.
+- `generated_key_values` (Map of String, Sensitive) The values Grepr generated for `generated_keys`, by name. Grepr returns a generated value once, so a name that was adopted has none. It stays as it is until `generated_keys` changes, and is known after the apply that changes it.
 - `id` (String) Integration ID.
 - `organization_id` (String) Organization owning the integration.
 - `updated_at` (String) Last update timestamp.

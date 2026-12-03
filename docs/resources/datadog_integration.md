@@ -3,12 +3,12 @@
 page_title: "grepr_datadog_integration Resource - grepr"
 subcategory: ""
 description: |-
-  Manages a Datadog integration, used by pipelines to receive Datadog agent data and send data back to Datadog. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run terraform untaint and apply again to retry the secret without replacing the integration.
+  Manages a Datadog integration, used by pipelines to receive Datadog agent data and send data back to Datadog. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run terraform untaint and apply again to retry the secret without replacing the integration. A key is different from the other secrets: removing a name other than mainKey from keys or generated_keys deletes that key from the integration. To learn how the keys work and how to add, generate, rotate, and remove them, see Manage the keys of an integration https://docs.grepr.ai/integrations/key-management.
 ---
 
 # grepr_datadog_integration (Resource)
 
-Manages a Datadog integration, used by pipelines to receive Datadog agent data and send data back to Datadog. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run `terraform untaint` and apply again to retry the secret without replacing the integration.
+Manages a Datadog integration, used by pipelines to receive Datadog agent data and send data back to Datadog. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run `terraform untaint` and apply again to retry the secret without replacing the integration. A key is different from the other secrets: removing a name other than `mainKey` from `keys` or `generated_keys` deletes that key from the integration. To learn how the keys work and how to add, generate, rotate, and remove them, see [Manage the keys of an integration](https://docs.grepr.ai/integrations/key-management).
 
 ## Example Usage
 
@@ -24,27 +24,49 @@ variable "datadog_app_key" {
 }
 
 resource "grepr_datadog_integration" "main" {
-  name    = "production_datadog"
-  site    = "datadoghq.com"
-  api_key = var.datadog_api_key
+  name = "production_datadog"
+  site = "datadoghq.com"
+
+  # mainKey is the key Grepr sends data to Datadog with.
+  keys = {
+    mainKey = var.datadog_api_key
+  }
+
   app_key = var.datadog_app_key
 }
 
-variable "datadog_legacy_api_key" {
+variable "datadog_team_a_api_key" {
   type      = string
   sensitive = true
 }
 
-# Several API keys, all accepted for inbound data; one sends data to Datadog.
-# After importing an integration, existing keys can be kept by key_id alone.
+variable "datadog_client_token" {
+  type      = string
+  sensitive = true
+}
+
+# Several API keys, all accepted for inbound data, and a key that Grepr generates
+# for agents. Terraform keeps the generated value in generated_key_values.
 resource "grepr_datadog_integration" "multi_key" {
   name = "multi_key_datadog"
   site = "datadoghq.com"
 
-  api_keys = {
-    primary = { value = var.datadog_api_key, send_key = true }
-    legacy  = { value = var.datadog_legacy_api_key, label = "legacy agents" }
+  keys = {
+    mainKey = var.datadog_api_key
+    team_a  = var.datadog_team_a_api_key
   }
+
+  generated_keys = ["agents_staging"]
+
+  # Client tokens authenticate browser logs.
+  client_token_keys = {
+    mainKey = var.datadog_client_token
+  }
+}
+
+output "agents_staging_api_key" {
+  value     = grepr_datadog_integration.multi_key.generated_key_values["agents_staging"]
+  sensitive = true
 }
 ```
 
@@ -58,16 +80,22 @@ resource "grepr_datadog_integration" "multi_key" {
 
 ### Optional
 
-- `api_key` (String, Sensitive) API key used to send data to Datadog, validated with Datadog. Saving it rotates the send key and is refused while a pipeline using the integration is running. Conflicts with `api_keys`.
-- `api_keys` (Attributes Map) The integration's entire API key set, keyed by stable labels; reordering does not rotate keys, but renaming a label re-creates that key under a new ID. Keys added outside Terraform are removed the next time Terraform writes the set. Exactly one entry sets `send_key`. Holds 1–64 entries, and the organization's key quota (10 by default) also applies. Removing the attribute stops managing the set without deleting keys. Conflicts with `api_key`. (see [below for nested schema](#nestedatt--api_keys))
+- `api_key` (String, Sensitive) API key used to send data to Datadog, validated with Datadog. Saving it rotates the send key. Conflicts with `api_keys`. Deprecated: use `keys`. Conflicts with `keys` and `generated_keys`.
+- `api_keys` (Attributes Map) The integration's entire API key set, keyed by stable labels; reordering does not rotate keys, but renaming a label re-creates that key under a new ID. Keys added outside Terraform are removed the next time Terraform writes the set. Exactly one entry sets `send_key`. Holds 1–64 entries, and the organization's key quota (10 by default) also applies. Removing the attribute stops managing the set without deleting keys. Deprecated: use `keys`. Conflicts with `api_key`, `keys` and `generated_keys`. (see [below for nested schema](#nestedatt--api_keys))
 - `app_key` (String, Sensitive) Application key. Grepr checks its scopes with Datadog, which needs the API key saved first.
+- `client_token_keys` (Map of String, Sensitive) The client tokens you provide, by name. Setting `client_token_keys` or `generated_client_token_keys` makes Terraform manage the client tokens: it adds, changes and removes keys until the integration holds exactly the names in `client_token_keys` and `generated_client_token_keys`. Names added outside Terraform are removed the next time you change `client_token_keys` or `generated_client_token_keys`, and not before: a plan doesn't read the keys. `client_token_keys` must include `mainKey` when it holds any key. The API never returns a value, so a value changed outside Terraform is not detected. To learn what to do when an apply fails partway, see [If an apply fails partway](https://docs.grepr.ai/integrations/key-management#tf-keys-failure).
 - `dashboard_freshness_window` (String) Import only dashboards viewed within this ISO-8601 duration, written in the server's form such as `PT720H` for 30 days; another spelling shows as a change. Omit to import every dashboard.
+- `generated_client_token_keys` (Set of String) Names of client tokens whose values Grepr generates, so Terraform never sends a value for them. A name that is new is generated once, and its value is in `generated_client_token_key_values`; a name the integration already holds is adopted as it is. To learn how to replace a generated key, see [Rotate a key that only your agents use](https://docs.grepr.ai/integrations/key-management#rotate-agent-key).
+- `generated_keys` (Set of String) Names of API keys whose values Grepr generates, so Terraform never sends a value for them. A name that is new is generated once, and its value is in `generated_key_values`; a name the integration already holds is adopted as it is. To learn how to replace a generated key, see [Rotate a key that only your agents use](https://docs.grepr.ai/integrations/key-management#rotate-agent-key).
 - `include_never_viewed_dashboards` (Boolean) Also import dashboards that were never viewed.
+- `keys` (Map of String, Sensitive) The API keys you provide, by name. Setting `keys` or `generated_keys` makes Terraform manage the API keys: it adds, changes and removes keys until the integration holds exactly the names in `keys` and `generated_keys`. Names added outside Terraform are removed the next time you change `keys` or `generated_keys`, and not before: a plan doesn't read the keys. `keys` must include `mainKey`, the key Grepr sends to the vendor with. The API never returns a value, so a value changed outside Terraform is not detected. To learn what to do when an apply fails partway, see [If an apply fails partway](https://docs.grepr.ai/integrations/key-management#tf-keys-failure).
 - `team_ids` (Set of String) Team IDs with access. Omit to keep the current teams; an empty set clears them.
 
 ### Read-Only
 
 - `created_at` (String) Creation timestamp.
+- `generated_client_token_key_values` (Map of String, Sensitive) The values Grepr generated for `generated_client_token_keys`, by name. Grepr returns a generated value once, so a name that was adopted has none. It stays as it is until `generated_client_token_keys` changes, and is known after the apply that changes it.
+- `generated_key_values` (Map of String, Sensitive) The values Grepr generated for `generated_keys`, by name. Grepr returns a generated value once, so a name that was adopted has none. It stays as it is until `generated_keys` changes, and is known after the apply that changes it.
 - `id` (String) Integration ID.
 - `organization_id` (String) Organization owning the integration.
 - `updated_at` (String) Last update timestamp.

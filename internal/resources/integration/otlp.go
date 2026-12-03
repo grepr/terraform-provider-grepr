@@ -6,18 +6,18 @@ import (
 
 	"github.com/grepr/terraform-provider-grepr/internal/client"
 	"github.com/grepr/terraform-provider-grepr/internal/client/generated"
-	"github.com/hashicorp/terraform-plugin-framework-validators/mapvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 type OTLPModel struct {
 	Common
+	KeyMapModel
 	Endpoint         types.String `tfsdk:"endpoint"`
 	LogsEndpoint     types.String `tfsdk:"logs_endpoint"`
 	TracesEndpoint   types.String `tfsdk:"traces_endpoint"`
@@ -26,6 +26,11 @@ type OTLPModel struct {
 	OutputEncoding   types.String `tfsdk:"output_encoding"`
 	SecretHeaders    types.Map    `tfsdk:"secret_headers"`
 	IngestionToken   types.String `tfsdk:"ingestion_token"`
+}
+
+var otlpTokens = keyCredential{
+	Route: "otlp/tokens", Keys: "keys", Generated: "generated_keys", Values: "generated_key_values",
+	What: "ingest tokens", MainKeyMade: true,
 }
 
 func headerType() types.ObjectType {
@@ -64,16 +69,17 @@ var NewOTLPResource = newResource(Kind[OTLPModel, generated.Otlp]{
 			Optional:            true,
 			Sensitive:           true,
 			ElementType:         types.StringType,
-			Validators:          []validator.Map{mapvalidator.NoNullValues()},
+			Validators:          []validator.Map{noNullHeaders{}},
 			MarkdownDescription: "Secret HTTP headers by exact name, such as `Authorization`. Removing a header from this map deletes it remotely; removing the whole attribute stops managing the headers without deleting them. Headers this resource never managed are left alone.",
 		},
 		"ingestion_token": schema.StringAttribute{
 			Computed:            true,
 			Sensitive:           true,
-			PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-			MarkdownDescription: "Token generated at creation that senders present to Grepr. Stored in state. After an import it is read once from an endpoint that requires edit access and is audit-logged.",
+			PlanModifiers:       []planmodifier.String{mainKeyToken{}},
+			MarkdownDescription: "Token generated at creation that senders present to Grepr: the integration's `mainKey`. It follows `mainKey` when `keys` gives it. Stored in state. After an import, or a failed write of `mainKey`, it is read once from an endpoint that requires edit access and is audit-logged; right after another server replica rotated the token, that read can return the previous one for as long as the server caches it.",
 		},
 	},
+	KeyMaps: []keyCredential{otlpTokens},
 	ClearReadOnly: func(p *generated.Otlp) {
 		p.Token, p.PlainTextToken, p.SecretHeaders = nil, nil, nil
 	},
@@ -146,9 +152,51 @@ var NewOTLPResource = newResource(Kind[OTLPModel, generated.Otlp]{
 			m.IngestionToken = types.StringValue(*created.PlainTextToken)
 		}
 	},
-	WriteSecrets: writeSecretHeaders,
+	WriteSecrets: writeKeysAndHeaders,
 	OnRead:       readIngestionToken,
 })
+
+// mainKeyToken plans the ingestion token: the state's, unless the configuration
+// gives mainKey, which is then the token.
+type mainKeyToken struct{}
+
+func (mainKeyToken) Description(context.Context) string {
+	return "Keeps the token, or takes mainKey from keys."
+}
+
+func (m mainKeyToken) MarkdownDescription(ctx context.Context) string { return m.Description(ctx) }
+
+func (mainKeyToken) PlanModifyString(ctx context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	var keys types.Map
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root(otlpTokens.Keys), &keys)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if keys.IsUnknown() {
+		resp.PlanValue = types.StringUnknown()
+	} else if value, ok := keys.Elements()[mainKey]; ok {
+		resp.PlanValue = value.(types.String)
+	} else if req.PlanValue.IsUnknown() && !req.StateValue.IsNull() {
+		resp.PlanValue = req.StateValue
+	}
+}
+
+// writeKeysAndHeaders writes the ingest tokens, then the secret headers. The
+// integration's token follows mainKey when the keys give it; when that write
+// fails and mainKey differs from the token, which the write may have saved, the
+// token is read again at the next refresh.
+func writeKeysAndHeaders(w *secretWriter, plan OTLPModel, next *OTLPModel) {
+	w.keyMap(otlpTokens, &plan.KeyMapModel, &next.KeyMapModel)
+	if value, ok := plan.Keys.Elements()[mainKey]; ok {
+		switch {
+		case !w.diags.HasError():
+			next.IngestionToken = value.(types.String)
+		case !value.Equal(next.IngestionToken):
+			next.IngestionToken = types.StringNull()
+		}
+	}
+	writeSecretHeaders(w, plan, next)
+}
 
 // writeSecretHeaders writes changed headers, then deletes headers removed from
 // the map. A header stays in state until its deletion succeeds, so a failed
@@ -208,4 +256,26 @@ func readIngestionToken(ctx context.Context, api API, id string, m *OTLPModel) d
 	}
 	m.IngestionToken = types.StringValue(token)
 	return diags
+}
+
+// noNullHeaders rejects a null secret header. Its error points at no attribute:
+// Terraform prints the source line of one that a diagnostic points at, which
+// can hold the other headers' values written as literals, and Sensitive doesn't
+// redact it. mapvalidator.NoNullValues reports at the entry.
+type noNullHeaders struct{}
+
+func (noNullHeaders) Description(context.Context) string { return "no header is null" }
+func (v noNullHeaders) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (noNullHeaders) ValidateMap(_ context.Context, req validator.MapRequest, resp *validator.MapResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	for name, value := range req.ConfigValue.Elements() {
+		if value.IsNull() {
+			resp.Diagnostics.AddError("A header is null", "The value of the secret header `"+name+"` is null.")
+		}
+	}
 }

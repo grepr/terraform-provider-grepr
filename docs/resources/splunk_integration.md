@@ -3,12 +3,12 @@
 page_title: "grepr_splunk_integration Resource - grepr"
 subcategory: ""
 description: |-
-  Manages a Splunk integration. Set either splunk_host, or ingest_host and web_host for separate endpoints. Tokens are always validated against the configured Splunk endpoints when saved. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run terraform untaint and apply again to retry the secret without replacing the integration.
+  Manages a Splunk integration. Set either splunk_host, or ingest_host and web_host for separate endpoints. Tokens are always validated against the configured Splunk endpoints when saved. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run terraform untaint and apply again to retry the secret without replacing the integration. A key is different from the other secrets: removing a name other than mainKey from keys or generated_keys deletes that key from the integration. To learn how the keys work and how to add, generate, rotate, and remove them, see Manage the keys of an integration https://docs.grepr.ai/integrations/key-management.
 ---
 
 # grepr_splunk_integration (Resource)
 
-Manages a Splunk integration. Set either `splunk_host`, or `ingest_host` and `web_host` for separate endpoints. Tokens are always validated against the configured Splunk endpoints when saved. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run `terraform untaint` and apply again to retry the secret without replacing the integration.
+Manages a Splunk integration. Set either `splunk_host`, or `ingest_host` and `web_host` for separate endpoints. Tokens are always validated against the configured Splunk endpoints when saved. Secrets are written through dedicated endpoints after the integration is saved. They are sensitive but stored in Terraform state. They are write-only: the API never returns them, so a change made outside Terraform is not detected. Removing a secret from the configuration stops managing it without deleting it remotely. If a secret is rejected while the integration is being created, Terraform marks the integration tainted; run `terraform untaint` and apply again to retry the secret without replacing the integration. A key is different from the other secrets: removing a name other than `mainKey` from `keys` or `generated_keys` deletes that key from the integration. To learn how the keys work and how to add, generate, rotate, and remove them, see [Manage the keys of an integration](https://docs.grepr.ai/integrations/key-management).
 
 ## Example Usage
 
@@ -18,10 +18,21 @@ variable "splunk_hec_token" {
   sensitive = true
 }
 
+variable "splunk_team_a_hec_token" {
+  type      = string
+  sensitive = true
+}
+
+# Several HEC tokens, all accepted for inbound data. mainKey is the token Grepr
+# sends data to Splunk with.
 resource "grepr_splunk_integration" "main" {
   name        = "production_splunk"
   splunk_host = "splunk.example.com"
-  auth_token  = var.splunk_hec_token
+
+  keys = {
+    mainKey = var.splunk_hec_token
+    team_a  = var.splunk_team_a_hec_token
+  }
 }
 ```
 
@@ -34,9 +45,11 @@ resource "grepr_splunk_integration" "main" {
 
 ### Optional
 
-- `auth_token` (String, Sensitive) HTTP Event Collector token, validated against the ingestion endpoint.
+- `auth_token` (String, Sensitive) HTTP Event Collector token, validated against the ingestion endpoint. Deprecated: use `keys`. Conflicts with `keys` and `generated_keys`.
+- `generated_keys` (Set of String) Names of HTTP Event Collector tokens whose values Grepr generates, so Terraform never sends a value for them. A name that is new is generated once, and its value is in `generated_key_values`; a name the integration already holds is adopted as it is. To learn how to replace a generated key, see [Rotate a key that only your agents use](https://docs.grepr.ai/integrations/key-management#rotate-agent-key).
 - `ingest_host` (String) Host for HTTP Event Collector ingestion. Set together with `web_host`.
 - `ingest_port` (String) Ingestion port. The server defaults it to `8088`. Removing it from the configuration keeps the current value.
+- `keys` (Map of String, Sensitive) The HTTP Event Collector tokens you provide, by name. Setting `keys` or `generated_keys` makes Terraform manage the HTTP Event Collector tokens: it adds, changes and removes keys until the integration holds exactly the names in `keys` and `generated_keys`. Names added outside Terraform are removed the next time you change `keys` or `generated_keys`, and not before: a plan doesn't read the keys. `keys` must include `mainKey`, the key Grepr sends to the vendor with. The API never returns a value, so a value changed outside Terraform is not detected. To learn what to do when an apply fails partway, see [If an apply fails partway](https://docs.grepr.ai/integrations/key-management#tf-keys-failure).
 - `rest_auth_token` (String, Sensitive) REST API token, validated against the REST endpoint.
 - `rest_host` (String) Host for the REST API.
 - `rest_port` (String) REST API port. The server defaults it to `8089`. Removing it from the configuration keeps the current value.
@@ -49,6 +62,7 @@ resource "grepr_splunk_integration" "main" {
 ### Read-Only
 
 - `created_at` (String) Creation timestamp.
+- `generated_key_values` (Map of String, Sensitive) The values Grepr generated for `generated_keys`, by name. Grepr returns a generated value once, so a name that was adopted has none. It stays as it is until `generated_keys` changes, and is known after the apply that changes it.
 - `id` (String) Integration ID.
 - `organization_id` (String) Organization owning the integration.
 - `updated_at` (String) Last update timestamp.
