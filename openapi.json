@@ -10588,6 +10588,12 @@
             "example": false,
             "type": "boolean"
           },
+          "useResponsesApi": {
+            "default": false,
+            "description": "Calls the model through the Responses API (/v1/responses) instead of chat completions, for models that accept tools only there, such as OpenAI\u0027s reasoning models on Amazon Bedrock.",
+            "example": false,
+            "type": "boolean"
+          },
           "validateKeysOnSave": {
             "default": true,
             "description": "Indicates whether to validate the API key when it is saved, and an agent\u0027s model when the agent is created or its model changes.",
