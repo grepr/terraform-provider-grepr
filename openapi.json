@@ -2731,6 +2731,12 @@
       "AnomalyActions": {
         "description": "Actions applied when an object is flagged anomalous.",
         "properties": {
+          "backfillLogs": {
+            "$ref": "#/components/schemas/AnomalyLogsBackfill"
+          },
+          "backfillMetrics": {
+            "$ref": "#/components/schemas/AnomalyMetricsBackfill"
+          },
           "objectMetricsPassthrough": {
             "$ref": "#/components/schemas/ObjectMetricsPassthrough"
           }
@@ -2780,6 +2786,77 @@
           "from",
           "name"
         ],
+        "type": "object"
+      },
+      "AnomalyLogsBackfill": {
+        "description": "When an object turns anomalous, backfill the logs carrying its identity tags from a logs dataset to these sinks, over the lookback before the anomaly\u0027s start.",
+        "properties": {
+          "datasetId": {
+            "description": "The logs dataset to read. Required when enabled.",
+            "pattern": "[a-z0-9]{1,13}",
+            "type": "string"
+          },
+          "enabled": {
+            "default": false,
+            "description": "Whether the action runs.",
+            "type": "boolean"
+          },
+          "lookback": {
+            "default": "PT1H",
+            "description": "How long before the anomaly\u0027s start the backfill reads. Default one hour.",
+            "example": "PT20.345S",
+            "format": "ISO-8601",
+            "type": "string"
+          },
+          "sinks": {
+            "default": [],
+            "description": "The log sinks to send the backfilled logs to. Required when enabled.",
+            "items": {
+              "$ref": "#/components/schemas/Operation"
+            },
+            "type": "array"
+          },
+          "tagKeys": {
+            "additionalProperties": {
+              "description": "Optional: the logs field each identity tag key is under, where it differs from the metrics tag key, such as {\"host\": \"hostname\"}. Absent keys are used as they are.",
+              "type": "string"
+            },
+            "default": {},
+            "description": "Optional: the logs field each identity tag key is under, where it differs from the metrics tag key, such as {\"host\": \"hostname\"}. Absent keys are used as they are.",
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "AnomalyMetricsBackfill": {
+        "description": "When an object turns anomalous, backfill every metric of the object from the pipeline\u0027s metrics lake to its Datadog sinks, over the lookback before the anomaly\u0027s start.",
+        "properties": {
+          "datasetId": {
+            "description": "The pipeline\u0027s metrics lake dataset. Required when enabled; the metrics reducer template fills it.",
+            "pattern": "[a-z0-9]{1,13}",
+            "type": "string"
+          },
+          "enabled": {
+            "default": false,
+            "description": "Whether the action runs.",
+            "type": "boolean"
+          },
+          "lookback": {
+            "default": "PT1H",
+            "description": "How long before the anomaly\u0027s start the backfill reads. Default one hour.",
+            "example": "PT20.345S",
+            "format": "ISO-8601",
+            "type": "string"
+          },
+          "sinks": {
+            "default": [],
+            "description": "The pipeline\u0027s Datadog metrics sinks the backfill sends to. Required when enabled; the metrics reducer template fills them.",
+            "items": {
+              "$ref": "#/components/schemas/Operation"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "Anthropic": {
@@ -5861,9 +5938,6 @@
             "pattern": "[a-z0-9_]{1,128}",
             "type": "string"
           },
-          "sendQueue": {
-            "$ref": "#/components/schemas/DatadogSendQueue"
-          },
           "type": {
             "description": "Writes processed metrics to Datadog.",
             "enum": [
@@ -5960,76 +6034,6 @@
           "query",
           "triggerPrompt"
         ],
-        "type": "object"
-      },
-      "DatadogSendQueue": {
-        "description": "How a Datadog metrics sink queues and sends its series. A bounded job uses every field but retryDelay, maxRetryDelay and maxRetries. Every field has a default.",
-        "properties": {
-          "bufferTime": {
-            "default": "PT5S",
-            "description": "How long a partial request waits for more series before it goes, from a millisecond to a day.",
-            "example": "PT20.345S",
-            "format": "ISO-8601",
-            "type": "string"
-          },
-          "callTimeout": {
-            "default": "PT10S",
-            "description": "How long one HTTP call may take, the client\u0027s own retries included, from a millisecond to a day.",
-            "example": "PT20.345S",
-            "format": "ISO-8601",
-            "type": "string"
-          },
-          "maxBatchBytes": {
-            "default": 511488,
-            "description": "The most uncompressed payload bytes a request carries, from 65536 to 511488, so a request stays within Datadog\u0027s 512,000-byte limit.",
-            "format": "int64",
-            "type": "integer"
-          },
-          "maxBatchSeries": {
-            "default": 2000,
-            "description": "The most series a request carries.",
-            "format": "int32",
-            "type": "integer"
-          },
-          "maxBufferedBytes": {
-            "default": 4194304,
-            "description": "The most bytes a sink subtask queues; past it, the sink holds back its input until requests drain the queue. At least maxBatchBytes. The keyed sink also keeps idle distribution series in up to as many bytes again, outside this bound.",
-            "format": "int64",
-            "type": "integer"
-          },
-          "maxRetries": {
-            "default": 61,
-            "description": "Attempts past the first before a point is dropped and logged, below 32767; -1 retries until Datadog takes it. At the default delays, 61 wait about an hour. While retrying, the sink holds back its input, so the whole job waits.",
-            "format": "int32",
-            "type": "integer"
-          },
-          "maxRetryDelay": {
-            "default": "PT1M4S",
-            "description": "The longest wait before a retry, from retryDelay to a day; a retry whose doubled wait passes it waits exactly this.",
-            "example": "PT20.345S",
-            "format": "ISO-8601",
-            "type": "string"
-          },
-          "maxSeriesBytes": {
-            "default": 1000000,
-            "description": "The most bytes one series may take; a larger one fails the job.",
-            "format": "int32",
-            "type": "integer"
-          },
-          "requestsInFlight": {
-            "default": 16,
-            "description": "Requests in flight per sink writer, never two carrying the same series. Each holds a thread until it ends, and its body during its call.",
-            "format": "int32",
-            "type": "integer"
-          },
-          "retryDelay": {
-            "default": "PT8S",
-            "description": "The first retry\u0027s longest wait, up to a day: it waits between half of this and this, and each later retry doubles both, up to maxRetryDelay, as the Datadog Agent backs off. Zero retries at once.",
-            "example": "PT20.345S",
-            "format": "ISO-8601",
-            "type": "string"
-          }
-        },
         "type": "object"
       },
       "DatadogStatsSink": {
@@ -13144,18 +13148,16 @@
           },
           "metricNames": {
             "default": [],
-            "description": "The names of the metrics to query. Must not be empty.",
+            "description": "The names of the metrics to query. Empty reads every metric whose series the query keeps; the query then must not be blank.",
             "example": [
               "cpu.load",
               "cpu.utilization"
             ],
             "items": {
-              "description": "The names of the metrics to query. Must not be empty.",
+              "description": "The names of the metrics to query. Empty reads every metric whose series the query keeps; the query then must not be blank.",
               "example": "[\"cpu.load\",\"cpu.utilization\"]",
               "type": "string"
             },
-            "maxItems": 2147483647,
-            "minItems": 1,
             "type": "array"
           },
           "query": {
@@ -13173,7 +13175,6 @@
           }
         },
         "required": [
-          "metricNames",
           "type"
         ],
         "type": "object"
@@ -13241,6 +13242,11 @@
           },
           "anomalyActions": {
             "$ref": "#/components/schemas/AnomalyActions"
+          },
+          "cohortOutputs": {
+            "default": true,
+            "description": "Whether the reducer sends its cohort (group-by) outputs. Off, the series a group-by rule would aggregate are dropped instead; anomaly rules still read them, and an anomalous object\u0027s go out raw.",
+            "type": "boolean"
           },
           "dropRules": {
             "default": [],
@@ -13554,6 +13560,10 @@
           "anomalyActions": {
             "$ref": "#/components/schemas/AnomalyActions"
           },
+          "cohortOutputs": {
+            "description": "Whether the reducer sends its cohort (group-by) outputs. Off, the series a group-by rule would aggregate are dropped; anomaly rules still read them, and an anomalous object\u0027s go out raw. Absent, on.",
+            "type": "boolean"
+          },
           "datasetId": {
             "description": "The dataset whose metrics lake keeps every raw point at full granularity, besides the sinks. Absent, the pipeline keeps no lake.",
             "pattern": "^[0-9a-z]{1,13}$",
@@ -13755,12 +13765,12 @@
         "description": "How the pipeline treats late points.",
         "properties": {
           "recompute": {
-            "description": "Recompute a window that a point arriving past the reducer\u0027s hold lands in, from the pipeline\u0027s dataset, and send it again: the reducer marks such windows in the data lake. Off, or without a dataset, such points stay in the lake only. Absent, on.",
+            "description": "Recompute a time rollup from the pipeline\u0027s dataset and send it again when a point for it arrives after its late acceptance window: the reducer marks such time rollups in the data lake. Off, or without a dataset, such points stay in the lake only. Absent, on.",
             "example": true,
             "type": "boolean"
           },
           "softLateDeadline": {
-            "description": "How long after a window ends the reducer first sends it, and how often it re-sends a window a late point changed: the source\u0027s wait for late points and the reducer\u0027s softLateDeadline, both. It must be positive and under the reducer\u0027s lateDataMinWait, which the template sets to 30 s. Absent, 15 s; shorter sends windows sooner, and more often.",
+            "description": "How long after a time rollup ends the reducer first sends it, and how often it re-sends a time rollup that a late point changed: the source\u0027s wait for late points and the reducer\u0027s softLateDeadline, both. It must be positive and under the reducer\u0027s lateDataMinWait, which the template sets to 30 s. Absent, 15 s; shorter sends time rollups sooner, and more often.",
             "example": "PT20.345S",
             "format": "ISO-8601",
             "type": "string"
