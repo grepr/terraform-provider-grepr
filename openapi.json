@@ -3430,7 +3430,7 @@
         "type": "object"
       },
       "AttributesMergeStrategyEntry": {
-        "description": "List of attribute paths and their corresponding merge strategies. If no strategy is defined for a path, the default merge strategy is used.",
+        "description": "List of attribute paths and their corresponding merge strategies. If no strategy is defined for a path, the default merge strategy is used. Merge strategies decide the attribute values on a summary, and they apply whether or not tokenizationInput uses an attribute to build patterns. The exception is the attribute the message is read from: when a pattern has message text, that attribute holds the summary message and is not merged.",
         "properties": {
           "attributePath": {
             "description": "The attribute path, represented as an array of strings (e.g., [\"user\", \"id\"]).",
@@ -11156,7 +11156,7 @@
         "properties": {
           "attributeMergeStrategyEntries": {
             "default": [],
-            "description": "List of attribute paths and their corresponding merge strategies. If no strategy is defined for a path, the default merge strategy is used.",
+            "description": "List of attribute paths and their corresponding merge strategies. If no strategy is defined for a path, the default merge strategy is used. Merge strategies decide the attribute values on a summary, and they apply whether or not tokenizationInput uses an attribute to build patterns. The exception is the attribute the message is read from: when a pattern has message text, that attribute holds the summary message and is not merged.",
             "items": {
               "$ref": "#/components/schemas/AttributesMergeStrategyEntry"
             },
@@ -11165,7 +11165,7 @@
           },
           "attributeTokenization": {
             "default": "KEYS_AND_VALUES",
-            "description": "Whether selected attribute values count toward similarity, or only their keys, nesting and kind of value.",
+            "description": "Whether selected attribute values count toward similarity, or only their keys, nesting and kind of value. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
             "enum": [
               "KEYS_ONLY",
               "KEYS_AND_VALUES"
@@ -11259,11 +11259,11 @@
           },
           "excludedAttributePrefixes": {
             "default": [],
-            "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes.",
+            "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
             "items": {
-              "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes.",
+              "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
               "items": {
-                "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes.",
+                "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
                 "type": "string"
               },
               "type": "array"
@@ -11272,11 +11272,11 @@
           },
           "includedAttributePrefixes": {
             "default": [],
-            "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices.",
+            "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
             "items": {
-              "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices.",
+              "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
               "items": {
-                "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices.",
+                "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
                 "type": "string"
               },
               "type": "array"
@@ -11469,7 +11469,7 @@
           },
           "tokenizationInput": {
             "default": "MESSAGE_ONLY",
-            "description": "Selects message text, attributes, both, or message text with an attributes fallback.",
+            "description": "What an event\u0027s pattern is built from. MESSAGE_ONLY uses the message and ignores attributes. ATTRIBUTES_ONLY ignores the message and uses the selected attributes. MESSAGE_AND_ATTRIBUTES uses both. AUTO decides for each event: it uses the message when the message is not empty, and the selected attributes when it is empty. With AUTO, an event built from its attributes never shares a pattern with an event built from its message. With MESSAGE_ONLY, an event with an empty message passes through without reduction. A summary of a pattern that has no message text has a null message.",
             "enum": [
               "MESSAGE_ONLY",
               "ATTRIBUTES_ONLY",
@@ -15283,7 +15283,7 @@
         "properties": {
           "attributeTokenization": {
             "default": "KEYS_AND_VALUES",
-            "description": "Whether selected attribute values count toward similarity, or only their keys, nesting and kind of value.",
+            "description": "Whether selected attribute values count toward similarity, or only their keys, nesting and kind of value. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
             "enum": [
               "KEYS_ONLY",
               "KEYS_AND_VALUES"
@@ -15366,11 +15366,11 @@
           },
           "excludedAttributePrefixes": {
             "default": [],
-            "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes.",
+            "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
             "items": {
-              "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes.",
+              "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
               "items": {
-                "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes.",
+                "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
                 "type": "string"
               },
               "type": "array"
@@ -15379,11 +15379,11 @@
           },
           "includedAttributePrefixes": {
             "default": [],
-            "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices.",
+            "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
             "items": {
-              "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices.",
+              "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
               "items": {
-                "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices.",
+                "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
                 "type": "string"
               },
               "type": "array"
@@ -15499,7 +15499,7 @@
           },
           "tokenizationInput": {
             "default": "MESSAGE_ONLY",
-            "description": "Selects message text, attributes, both, or message text with an attributes fallback.",
+            "description": "What an event\u0027s pattern is built from. MESSAGE_ONLY uses the message and ignores attributes. ATTRIBUTES_ONLY ignores the message and uses the selected attributes. MESSAGE_AND_ATTRIBUTES uses both. AUTO decides for each event: it uses the message when the message is not empty, and the selected attributes when it is empty. With AUTO, an event built from its attributes never shares a pattern with an event built from its message.",
             "enum": [
               "MESSAGE_ONLY",
               "ATTRIBUTES_ONLY",
@@ -21564,7 +21564,7 @@
                 "http.method"
               ]
             ],
-            "description": "Span attributes that distinguish traces with the same operations. Tail sampling compares each trace with others that share its operations and these attribute values. Each inner array is one attribute path. Every span's service, and the Datadog resource of each span where a request enters a service, are always compared.",
+            "description": "Span attributes that distinguish traces with the same operations. Tail sampling compares each trace with others that share its operations and these attribute values. Each inner array is one attribute path. Every span\u0027s service, and the Datadog resource of each span where a request enters a service, are always compared.",
             "example": [
               [
                 "http.method"
@@ -21583,7 +21583,7 @@
                   "http.method"
                 ]
               ],
-              "description": "Span attributes that distinguish traces with the same operations. Tail sampling compares each trace with others that share its operations and these attribute values. Each inner array is one attribute path. Every span's service, and the Datadog resource of each span where a request enters a service, are always compared.",
+              "description": "Span attributes that distinguish traces with the same operations. Tail sampling compares each trace with others that share its operations and these attribute values. Each inner array is one attribute path. Every span\u0027s service, and the Datadog resource of each span where a request enters a service, are always compared.",
               "example": [
                 [
                   "http.method"
@@ -21598,7 +21598,7 @@
               ],
               "items": {
                 "default": "[[\"http.method\"]]",
-                "description": "Span attributes that distinguish traces with the same operations. Tail sampling compares each trace with others that share its operations and these attribute values. Each inner array is one attribute path. Every span's service, and the Datadog resource of each span where a request enters a service, are always compared.",
+                "description": "Span attributes that distinguish traces with the same operations. Tail sampling compares each trace with others that share its operations and these attribute values. Each inner array is one attribute path. Every span\u0027s service, and the Datadog resource of each span where a request enters a service, are always compared.",
                 "example": "[[\"http.method\"],[\"db.operation\"],[\"error\",\"code\"]]",
                 "title": "Key Attribute Paths",
                 "type": "string"
@@ -25719,7 +25719,7 @@
             "description": "The link was applied"
           }
         },
-        "summary": "Record that this investigation is another occurrence of a memory you already found, instead of recording a second copy of it. Counts a recurrence against that memory and fills in anything it was missing, unless a person edited it: then it takes none of the request\u0027s text and textMerged is false. A memory a person marked wrong refuses a new link with 409; only a retried link from an investigation it already counts is accepted, taking no text. The memory must belong to the same agent.",
+        "summary": "Record that a finding of this investigation, in the signals it cites, is another occurrence of a memory you already found, instead of recording a second copy of it. Its tags stay as recorded. Counts one recurrence per investigation against that memory and fills in anything it was missing, unless a person edited it: then it takes none of the request\u0027s text and textMerged is false. A memory a person marked wrong refuses a new link with 409; only a retried link from an investigation it already counts is accepted, taking no text. The memory must belong to the same agent.",
         "tags": [
           "Agent Memory"
         ]
@@ -25759,7 +25759,7 @@
             "description": "The recorded memory\u0027s id and a nearest-neighbour hint"
           }
         },
-        "summary": "Record what this investigation concluded. Writes only this investigation\u0027s own memory, and may be called again to correct or extend it — a field you leave out keeps what was already recorded, so a later call cannot lose an earlier finding.",
+        "summary": "Record one finding of this investigation as a memory, citing the investigation\u0027s signals it is about; the memory\u0027s tags are those signals\u0027 tags. Pass the memoryId of a memory this investigation recorded to correct or extend it — a field you leave out keeps what was already recorded, so a later call cannot lose an earlier finding.",
         "tags": [
           "Agent Memory"
         ]
@@ -25812,7 +25812,7 @@
             "description": "The memory and its recurrences"
           }
         },
-        "summary": "Read one memory in full by its id (its investigation id), with the investigations linked to it as recurrences",
+        "summary": "Read one memory in full by its memoryId, with the investigations linked to it as recurrences",
         "tags": [
           "Agent Memory"
         ]
@@ -25844,7 +25844,7 @@
             "description": "Edited"
           }
         },
-        "summary": "Edit a memory as a person. Every editable field is replaced; tags derived from the triggering signal are kept. Refused with 409 if the memory changed since expectedRevision. An edit that changes nothing writes nothing.",
+        "summary": "Edit a memory as a person. Every editable field is replaced; tags are not editable, since they come from the memory\u0027s signals. Refused with 409 if the memory changed since expectedRevision. An edit that changes nothing writes nothing.",
         "tags": [
           "Agent Memory"
         ]
