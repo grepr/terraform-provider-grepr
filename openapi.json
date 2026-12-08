@@ -41478,6 +41478,7 @@
                     "type": "string"
                   },
                   "time": {
+                    "description": "Unix seconds. Omitted or empty defaults to now; non-empty values must be finite numbers.",
                     "format": "double",
                     "type": "number"
                   },
@@ -41485,10 +41486,14 @@
                     "type": "string"
                   }
                 },
+                "required": [
+                  "query"
+                ],
                 "type": "object"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "default": {
@@ -41510,6 +41515,7 @@
             "grepr-oidc": []
           }
         ],
+        "summary": "Query at a single point in time.",
         "tags": [
           "Status Metrics"
         ]
@@ -41524,6 +41530,7 @@
               "schema": {
                 "properties": {
                   "end": {
+                    "description": "Unix seconds. A missing or non-finite value is refused.",
                     "format": "double",
                     "type": "number"
                   },
@@ -41531,10 +41538,12 @@
                     "type": "string"
                   },
                   "start": {
+                    "description": "Unix seconds. A missing or non-finite value is refused.",
                     "format": "double",
                     "type": "number"
                   },
                   "step": {
+                    "description": "Seconds between evaluations. A missing or non-finite value is refused.",
                     "format": "float",
                     "type": "number"
                   },
@@ -41542,10 +41551,17 @@
                     "type": "string"
                   }
                 },
+                "required": [
+                  "end",
+                  "query",
+                  "start",
+                  "step"
+                ],
                 "type": "object"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "default": {
@@ -41567,6 +41583,7 @@
             "grepr-oidc": []
           }
         ],
+        "summary": "Query over a range of time.",
         "tags": [
           "Status Metrics"
         ]
