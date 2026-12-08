@@ -130,6 +130,7 @@ func (r *integrationResource[M, P]) ModifyPlan(ctx context.Context, req resource
 		return
 	}
 	planGeneratedValues(ctx, r.kind.KeyMaps, req, resp)
+	setKeyNames(ctx, r.kind.KeyMaps, &resp.Plan, &resp.Diagnostics)
 	if req.State.Raw.IsNull() {
 		return
 	}
@@ -186,6 +187,7 @@ func (r *integrationResource[M, P]) Create(ctx context.Context, req resource.Cre
 	r.fillDerivedSettings(ctx, req.Plan, &next, created, &resp.Diagnostics)
 	r.writeSecrets(ctx, resp.Private, plan, &next, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &next)...)
+	setKeyNames(ctx, k.KeyMaps, &resp.State, &resp.Diagnostics)
 }
 
 func (r *integrationResource[M, P]) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -212,6 +214,9 @@ func (r *integrationResource[M, P]) Read(ctx context.Context, req resource.ReadR
 		resp.Diagnostics.Append(r.kind.OnRead(ctx, r.client, id, &m)...)
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+	// Fills the names in state written before they were an attribute, so
+	// upgrading the provider plans no change.
+	setKeyNames(ctx, r.kind.KeyMaps, &resp.State, &resp.Diagnostics)
 }
 
 func (r *integrationResource[M, P]) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -264,6 +269,7 @@ func (r *integrationResource[M, P]) Update(ctx context.Context, req resource.Upd
 	r.fillDerivedSettings(ctx, req.Plan, &next, r.remember(ctx, resp.Private, updated, &resp.Diagnostics), &resp.Diagnostics)
 	r.writeSecrets(ctx, resp.Private, plan, &next, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &next)...)
+	setKeyNames(ctx, k.KeyMaps, &resp.State, &resp.Diagnostics)
 }
 
 func (r *integrationResource[M, P]) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

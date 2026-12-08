@@ -62,6 +62,7 @@ resource "grepr_newrelic_integration" "main" {
 - `created_at` (String) Creation timestamp.
 - `generated_key_values` (Map of String, Sensitive) The values Grepr generated for `generated_keys`, by name. Grepr returns a generated value once, so a name that was adopted has none. It stays as it is until `generated_keys` changes, and is known after the apply that changes it.
 - `id` (String) Integration ID.
+- `key_names` (Set of String) The names in `keys`. `keys` is sensitive, so a plan hides it whole; this attribute shows the names a plan adds and removes, and never a value. A plan that changes only a value shows no change here.
 - `organization_id` (String) Organization owning the integration.
 - `updated_at` (String) Last update timestamp.
 - `version` (Number) Integration version used for optimistic locking.

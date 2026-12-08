@@ -33,6 +33,9 @@ type keyCredential struct {
 	// Keys, Generated and Values name the attributes holding the keys the
 	// user gives, the names Grepr generates, and the values it generated.
 	Keys, Generated, Values string
+	// Names names the attribute holding the names in Keys, which isn't
+	// sensitive, so a plan shows the names it adds and removes.
+	Names string
 	// What names the keys in descriptions, such as "license keys".
 	What string
 	// DeprecatedAttributes are the single-key attributes that write the same
@@ -64,6 +67,11 @@ func (c keyCredential) attributes() map[string]schema.Attribute {
 			// No validator: one that reports on this attribute makes Terraform print its source
 			// line, which holds the keys written as literals. validate checks it without a path.
 			MarkdownDescription: "The " + c.What + " you provide, by name. " + managed + " The API never returns a value, so a value changed outside Terraform is not detected. To learn what to do when an apply fails partway, see [If an apply fails partway](" + keyManagementURL + "#tf-keys-failure).",
+		},
+		c.Names: schema.SetAttribute{
+			Computed:            true,
+			ElementType:         types.StringType,
+			MarkdownDescription: "The names in `" + c.Keys + "`. `" + c.Keys + "` is sensitive, so a plan hides it whole; this attribute shows the names a plan adds and removes, and never a value. A plan that changes only a value shows no change here.",
 		},
 		c.Generated: schema.SetAttribute{
 			Optional:            true,
@@ -118,6 +126,33 @@ func planGeneratedValues(ctx context.Context, credentials []keyCredential, req r
 	}
 }
 
+// attributes is a plan or state, read and written by attribute.
+type attributes interface {
+	GetAttribute(ctx context.Context, p path.Path, target any) diag.Diagnostics
+	SetAttribute(ctx context.Context, p path.Path, value any) diag.Diagnostics
+}
+
+// setKeyNames sets every credential's key names to the names in its keys:
+// unknown while the keys are, and null while they are. Its keys are what a
+// plan or state holds, so after a failed write the names are the ones written.
+func setKeyNames(ctx context.Context, credentials []keyCredential, values attributes, diags *diag.Diagnostics) {
+	for _, c := range credentials {
+		var keys types.Map
+		diags.Append(values.GetAttribute(ctx, path.Root(c.Keys), &keys)...)
+		if diags.HasError() {
+			return
+		}
+		names := types.SetNull(types.StringType)
+		switch {
+		case keys.IsUnknown():
+			names = types.SetUnknown(types.StringType)
+		case !keys.IsNull():
+			names = setOf(sortedKeys(keys.Elements()))
+		}
+		diags.Append(values.SetAttribute(ctx, path.Root(c.Names), names)...)
+	}
+}
+
 // named is the values of the given names.
 func named(values map[string]string, names []string) map[string]string {
 	result := map[string]string{}
@@ -161,6 +196,7 @@ type keyModel interface{ fields() keyFields }
 // or a type's first.
 type KeyMapModel struct {
 	Keys               types.Map `tfsdk:"keys"`
+	KeyNames           types.Set `tfsdk:"key_names"`
 	GeneratedKeys      types.Set `tfsdk:"generated_keys"`
 	GeneratedKeyValues types.Map `tfsdk:"generated_key_values"`
 }

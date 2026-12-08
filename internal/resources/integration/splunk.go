@@ -22,7 +22,7 @@ type SplunkModel struct {
 }
 
 var splunkTokens = keyCredential{
-	Route: "splunk/auth-tokens", Keys: "keys", Generated: "generated_keys", Values: "generated_key_values",
+	Route: "splunk/auth-tokens", Keys: "keys", Names: "key_names", Generated: "generated_keys", Values: "generated_key_values",
 	What: "HTTP Event Collector tokens", DeprecatedAttributes: []string{"auth_token"},
 }
 

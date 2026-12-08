@@ -3,6 +3,8 @@ package integration
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -212,6 +214,49 @@ generated_keys = ["agents"]`))
 	h.expectNames(licenseKeys, "mainKey", "staging")
 	if got := h.attribute("generated_key_values"); got != nil {
 		t.Fatalf("generated_key_values = %v after the generated name went", got)
+	}
+	h.noChanges()
+	h.destroy()
+}
+
+func TestAPlanShowsTheKeyNamesItAddsAndRemoves(t *testing.T) {
+	h := newHarness(t, nrAddress)
+	h.config(nr(`keys = { mainKey = "nr-main", lambda = "nr-lambda" }`))
+	h.apply()
+	if got := h.attribute("key_names"); !reflect.DeepEqual(got, []any{"lambda", "mainKey"}) {
+		t.Fatalf("key_names = %v, want [lambda mainKey]", got)
+	}
+	h.config(nr(`keys = { mainKey = "nr-main", staging = "nr-staging" }`))
+	out, changed := h.plan()
+	if !changed || !strings.Contains(out, `- "lambda"`) || !strings.Contains(out, `+ "staging"`) {
+		t.Fatalf("the plan should show lambda removed and staging added:\n%s", out)
+	}
+	if strings.Contains(out, "nr-lambda") || strings.Contains(out, "nr-staging") || strings.Contains(out, "nr-main") {
+		t.Fatalf("the plan printed a key's value:\n%s", out)
+	}
+	h.apply()
+	h.noChanges()
+
+	// State written before key_names was an attribute has none; the refresh fills it.
+	file := filepath.Join(h.dir, "terraform.tfstate")
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state map[string]any
+	if err := json.Unmarshal(raw, &state); err != nil {
+		t.Fatal(err)
+	}
+	for _, resource := range state["resources"].([]any) {
+		for _, instance := range resource.(map[string]any)["instances"].([]any) {
+			delete(instance.(map[string]any)["attributes"].(map[string]any), "key_names")
+		}
+	}
+	if raw, err = json.Marshal(state); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, raw, 0600); err != nil {
+		t.Fatal(err)
 	}
 	h.noChanges()
 	h.destroy()

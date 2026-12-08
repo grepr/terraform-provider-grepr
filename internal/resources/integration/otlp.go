@@ -29,7 +29,7 @@ type OTLPModel struct {
 }
 
 var otlpTokens = keyCredential{
-	Route: "otlp/tokens", Keys: "keys", Generated: "generated_keys", Values: "generated_key_values",
+	Route: "otlp/tokens", Keys: "keys", Names: "key_names", Generated: "generated_keys", Values: "generated_key_values",
 	What: "ingest tokens", MainKeyMade: true,
 }
 
