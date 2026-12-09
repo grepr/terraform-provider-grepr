@@ -17546,8 +17546,10 @@
             "type": "integer"
           },
           "maxDatadogApiKeysPerIntegration": {
+            "deprecated": true,
+            "description": "The earlier name of maxKeysPerIntegration, with the same value.",
             "format": "int32",
-            "minimum": 1,
+            "readOnly": true,
             "type": "integer"
           },
           "maxDatadogIntegrations": {
@@ -17561,6 +17563,11 @@
             "type": "integer"
           },
           "maxGreprPipeIntegrations": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxKeysPerIntegration": {
             "format": "int32",
             "minimum": 1,
             "type": "integer"
