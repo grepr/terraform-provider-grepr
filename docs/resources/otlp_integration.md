@@ -69,6 +69,7 @@ output "otlp_team_a_token" {
 - `generated_key_values` (Map of String, Sensitive) The values Grepr generated for `generated_keys`, by name. Grepr returns a generated value once, so a name that was adopted has none. It stays as it is until `generated_keys` changes, and is known after the apply that changes it.
 - `id` (String) Integration ID.
 - `ingestion_token` (String, Sensitive) Token generated at creation that senders present to Grepr: the integration's `mainKey`. It follows `mainKey` when `keys` gives it. Stored in state. After an import, or a failed write of `mainKey`, it is read once from an endpoint that requires edit access and is audit-logged; right after another server replica rotated the token, that read can return the previous one for as long as the server caches it.
+- `key_names` (Set of String) The names in `keys`. A plan shows `keys` only as `(sensitive value)`, and this attribute shows which names it adds and removes. A change to a value alone doesn't change it.
 - `organization_id` (String) Organization owning the integration.
 - `updated_at` (String) Last update timestamp.
 - `version` (Number) Integration version used for optimistic locking.

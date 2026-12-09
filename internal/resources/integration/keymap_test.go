@@ -3,7 +3,10 @@ package integration
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -335,6 +338,184 @@ generated_keys = ["agents"]`))
 	h.expectNames(licenseKeys, "agents", "mainKey")
 	h.noChanges()
 	h.destroy()
+}
+
+func TestKeyNamesShowTheNamesAPlanAddsAndRemoves(t *testing.T) {
+	h := newHarness(t, nrAddress)
+	h.config(nr(`keys = { mainKey = "nr-main", lambda = "nr-lambda" }`))
+	h.apply()
+	if got := h.attribute("key_names"); !reflect.DeepEqual(got, []any{"lambda", "mainKey"}) {
+		t.Fatalf("key_names = %v, want [lambda mainKey]", got)
+	}
+
+	h.config(nr(`keys = { mainKey = "nr-main", staging = "nr-staging" }`))
+	out, changed := h.plan()
+	if !changed || !strings.Contains(out, `- "lambda"`) || !strings.Contains(out, `+ "staging"`) {
+		t.Fatalf("the plan should remove lambda and add staging:\n%s", out)
+	}
+	for _, value := range []string{"nr-main", "nr-lambda", "nr-staging"} {
+		if strings.Contains(out, value) {
+			t.Fatalf("the plan printed the value %q:\n%s", value, out)
+		}
+	}
+	h.apply()
+	h.noChanges()
+
+	// A change to a value alone changes no name.
+	h.config(nr(`keys = { mainKey = "nr-main-2", staging = "nr-staging" }`))
+	if out, changed := h.plan(); !changed || strings.Contains(out, "key_names") {
+		t.Fatalf("the plan should change keys and not key_names:\n%s", out)
+	}
+	h.apply()
+	h.noChanges()
+	h.destroy()
+}
+
+func TestKeyNamesOfKeysKnownOnlyAfterTheApply(t *testing.T) {
+	h := newHarness(t, nrAddress)
+	// keys comes from a resource the same apply creates, so the whole map is unknown.
+	h.config(nr(`keys = terraform_data.keys.output
+}
+resource "terraform_data" "keys" {
+  input = { mainKey = "nr-main" }`))
+	out, _ := h.plan()
+	if !regexp.MustCompile(`key_names += \(known after apply\)`).MatchString(out) {
+		t.Fatalf("the plan should leave key_names unknown:\n%s", out)
+	}
+	h.apply()
+	if got := h.attribute("key_names"); !reflect.DeepEqual(got, []any{"mainKey"}) {
+		t.Fatalf("key_names = %v, want [mainKey]", got)
+	}
+	h.noChanges()
+
+	// Only a value is unknown, so the plan knows the names.
+	h.config(nr(`keys = { mainKey = "nr-main", lambda = terraform_data.lambda.output }
+}
+resource "terraform_data" "lambda" {
+  input = "nr-lambda"`))
+	if out, _ := h.plan(); !strings.Contains(out, `+ "lambda"`) {
+		t.Fatalf("the plan should add lambda:\n%s", out)
+	}
+	h.apply()
+	if got := h.attribute("key_names"); !reflect.DeepEqual(got, []any{"lambda", "mainKey"}) {
+		t.Fatalf("key_names = %v, want [lambda mainKey]", got)
+	}
+	h.noChanges()
+	h.destroy()
+}
+
+func TestDatadogKeyNamesFollowEachCredential(t *testing.T) {
+	h := newHarness(t, "grepr_datadog_integration.test")
+	h.config(`name = "test"
+site = "datadoghq.com"
+keys = { mainKey = "dd-main", lambda = "dd-lambda" }
+generated_keys = ["agents"]
+client_token_keys = { mainKey = "client-main", browser = "client-browser" }
+generated_client_token_keys = ["web"]`)
+	h.apply()
+	if got := h.attribute("key_names"); !reflect.DeepEqual(got, []any{"lambda", "mainKey"}) {
+		t.Fatalf("key_names = %v, want [lambda mainKey]", got)
+	}
+	if got := h.attribute("client_token_key_names"); !reflect.DeepEqual(got, []any{"browser", "mainKey"}) {
+		t.Fatalf("client_token_key_names = %v, want [browser mainKey]", got)
+	}
+	h.noChanges()
+	h.destroy()
+}
+
+func TestStateWithoutKeyNamesPlansNoChange(t *testing.T) {
+	h := newHarness(t, nrAddress)
+	h.config(nr(`keys = { mainKey = "nr-main" }`))
+	h.apply()
+	// State written by a provider without key_names, such as 1.4.0, plans no
+	// change: without a refresh it keeps the missing names, and a refresh fills them.
+	h.removeFromState("key_names")
+	if out, code := h.exec("plan", "-refresh=false", "-detailed-exitcode", "-input=false"); code != 0 {
+		t.Fatalf("expected an empty plan without a refresh:\n%s", out)
+	}
+	h.noChanges()
+	if out, code := h.exec("apply", "-refresh-only", "-auto-approve", "-input=false"); code != 0 {
+		t.Fatalf("refresh failed:\n%s", out)
+	}
+	if got := h.attribute("key_names"); !reflect.DeepEqual(got, []any{"mainKey"}) {
+		t.Fatalf("key_names = %v after a refresh, want [mainKey]", got)
+	}
+	h.destroy()
+}
+
+func TestKeyNamesArePlannedWhenStateHoldsNoKeys(t *testing.T) {
+	h := newHarness(t, nrAddress)
+	h.config(nr(`license_key = "nr-main"`))
+	h.apply()
+	// Moving from the single-key attribute to keys is the plan whose names matter most.
+	h.config(nr(`keys = { mainKey = "nr-main" }`))
+	if out, _ := h.plan(); !strings.Contains(out, `+ "mainKey"`) {
+		t.Fatalf("the plan should add mainKey:\n%s", out)
+	}
+	h.apply()
+	h.noChanges()
+	h.destroy()
+}
+
+func TestStateWithoutKeyNamesAppliesKeysKnownOnlyAtTheApply(t *testing.T) {
+	h := newHarness(t, nrAddress)
+	h.config(nr(`keys = { mainKey = "nr-main" }`))
+	h.apply()
+	h.removeFromState("key_names")
+	// The plan can't know mainKey's value, so it plans a change; the apply's own
+	// plan finds the value unchanged and keeps state's missing names.
+	h.config(nr(`keys = { mainKey = terraform_data.key.output }
+}
+resource "terraform_data" "key" {
+  input = "nr-main"`))
+	if out, code := h.exec("apply", "-refresh=false", "-auto-approve", "-input=false"); code != 0 {
+		t.Fatalf("apply failed:\n%s", out)
+	}
+	h.noChanges()
+	h.destroy()
+}
+
+func TestKeyNamesAfterAFailedWriteAreTheNamesWritten(t *testing.T) {
+	h := newHarness(t, nrAddress)
+	h.config(nr(`keys = { mainKey = "nr-main" }`))
+	h.apply()
+
+	h.api.failKeyCall = "patch"
+	h.config(nr(`keys = { mainKey = "nr-main", lambda = "nr-lambda" }`))
+	h.applyFails("refused")
+	if got := h.attribute("key_names"); !reflect.DeepEqual(got, []any{"mainKey"}) {
+		t.Fatalf("key_names = %v after a refused write, want [mainKey]", got)
+	}
+
+	h.api.failKeyCall = ""
+	h.apply()
+	h.noChanges()
+	h.destroy()
+}
+
+// removeFromState deletes an attribute from every resource in the state file.
+func (h *harness) removeFromState(attribute string) {
+	h.t.Helper()
+	file := filepath.Join(h.dir, "terraform.tfstate")
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	var state map[string]any
+	if err := json.Unmarshal(raw, &state); err != nil {
+		h.t.Fatal(err)
+	}
+	for _, entry := range state["resources"].([]any) {
+		for _, instance := range entry.(map[string]any)["instances"].([]any) {
+			delete(instance.(map[string]any)["attributes"].(map[string]any), attribute)
+		}
+	}
+	if raw, err = json.Marshal(state); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := os.WriteFile(file, raw, 0o600); err != nil {
+		h.t.Fatal(err)
+	}
 }
 
 func TestKeyMapFailuresLeaveTheChangesToApplyAgain(t *testing.T) {

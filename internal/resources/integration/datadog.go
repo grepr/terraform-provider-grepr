@@ -19,18 +19,19 @@ type DatadogModel struct {
 }
 
 var datadogAPIKeys = keyCredential{
-	Route: "datadog/api-key-map", Keys: "keys", Generated: "generated_keys", Values: "generated_key_values",
+	Route: "datadog/api-key-map", Keys: "keys", Names: "key_names", Generated: "generated_keys", Values: "generated_key_values",
 	What: "API keys", DeprecatedAttributes: []string{"api_key", "api_keys"},
 }
 
 var datadogClientTokens = keyCredential{
-	Route: "datadog/client-tokens", Keys: "client_token_keys", Generated: "generated_client_token_keys", Values: "generated_client_token_key_values",
+	Route: "datadog/client-tokens", Keys: "client_token_keys", Names: "client_token_key_names", Generated: "generated_client_token_keys", Values: "generated_client_token_key_values",
 	What: "client tokens", MainKeyOptional: true,
 }
 
 // ClientTokenModel holds the attributes of Datadog's second credential.
 type ClientTokenModel struct {
 	ClientTokenKeys               types.Map `tfsdk:"client_token_keys"`
+	ClientTokenKeyNames           types.Set `tfsdk:"client_token_key_names"`
 	GeneratedClientTokenKeys      types.Set `tfsdk:"generated_client_token_keys"`
 	GeneratedClientTokenKeyValues types.Map `tfsdk:"generated_client_token_key_values"`
 }

@@ -48,6 +48,7 @@ resource "grepr_sumo_integration" "main" {
 - `created_at` (String) Creation timestamp.
 - `generated_key_values` (Map of String, Sensitive) The values Grepr generated for `generated_keys`, by name. Grepr returns a generated value once, so a name that was adopted has none. It stays as it is until `generated_keys` changes, and is known after the apply that changes it.
 - `id` (String) Integration ID.
+- `key_names` (Set of String) The names in `keys`. A plan shows `keys` only as `(sensitive value)`, and this attribute shows which names it adds and removes. A change to a value alone doesn't change it.
 - `organization_id` (String) Organization owning the integration.
 - `updated_at` (String) Last update timestamp.
 - `version` (Number) Integration version used for optimistic locking.

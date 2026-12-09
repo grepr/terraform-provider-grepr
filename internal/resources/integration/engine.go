@@ -130,6 +130,7 @@ func (r *integrationResource[M, P]) ModifyPlan(ctx context.Context, req resource
 		return
 	}
 	planGeneratedValues(ctx, r.kind.KeyMaps, req, resp)
+	resp.Diagnostics.Append(planKeyNames(ctx, r.kind.KeyMaps, &resp.Plan, req.State)...)
 	if req.State.Raw.IsNull() {
 		return
 	}
@@ -185,7 +186,7 @@ func (r *integrationResource[M, P]) Create(ctx context.Context, req resource.Cre
 	}
 	r.fillDerivedSettings(ctx, req.Plan, &next, created, &resp.Diagnostics)
 	r.writeSecrets(ctx, resp.Private, plan, &next, &resp.Diagnostics)
-	resp.Diagnostics.Append(resp.State.Set(ctx, &next)...)
+	r.saveState(ctx, &resp.State, &next, &resp.Diagnostics)
 }
 
 func (r *integrationResource[M, P]) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -211,7 +212,7 @@ func (r *integrationResource[M, P]) Read(ctx context.Context, req resource.ReadR
 	if r.kind.OnRead != nil {
 		resp.Diagnostics.Append(r.kind.OnRead(ctx, r.client, id, &m)...)
 	}
-	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+	r.saveState(ctx, &resp.State, &m, &resp.Diagnostics)
 }
 
 func (r *integrationResource[M, P]) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -263,7 +264,18 @@ func (r *integrationResource[M, P]) Update(ctx context.Context, req resource.Upd
 	setCommon(ctx, commonOf(&next), updated, &resp.Diagnostics)
 	r.fillDerivedSettings(ctx, req.Plan, &next, r.remember(ctx, resp.Private, updated, &resp.Diagnostics), &resp.Diagnostics)
 	r.writeSecrets(ctx, resp.Private, plan, &next, &resp.Diagnostics)
-	resp.Diagnostics.Append(resp.State.Set(ctx, &next)...)
+	r.saveState(ctx, &resp.State, &next, &resp.Diagnostics)
+}
+
+// saveState records m, with each credential's key names taken from the keys
+// it records. After a failed write those are the keys written, not the plan's,
+// and state written before key names existed gets them on its next refresh.
+func (r *integrationResource[M, P]) saveState(ctx context.Context, state *tfsdk.State, m *M, diags *diag.Diagnostics) {
+	set := state.Set(ctx, m)
+	diags.Append(set...)
+	if !set.HasError() {
+		diags.Append(setKeyNames(ctx, r.kind.KeyMaps, state)...)
+	}
 }
 
 func (r *integrationResource[M, P]) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {

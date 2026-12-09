@@ -26,13 +26,16 @@ import (
 const mainKey = "mainKey"
 
 // keyCredential declares one credential's key map: where the API serves it,
-// and what its three attributes are called. Each vendor declares its own.
+// and what its four attributes are called. Each vendor declares its own.
 type keyCredential struct {
 	// Route is the integration type and the map's path under it, such as "newrelic/license-keys".
 	Route string
 	// Keys, Generated and Values name the attributes holding the keys the
 	// user gives, the names Grepr generates, and the values it generated.
 	Keys, Generated, Values string
+	// Names names the attribute holding the names in Keys. A plan hides the
+	// sensitive Keys whole, so this is how it shows which names change.
+	Names string
 	// What names the keys in descriptions, such as "license keys".
 	What string
 	// DeprecatedAttributes are the single-key attributes that write the same
@@ -46,7 +49,7 @@ type keyCredential struct {
 	MainKeyMade bool
 }
 
-// attributes are the credential's three attributes.
+// attributes are the credential's four attributes.
 func (c keyCredential) attributes() map[string]schema.Attribute {
 	mainKeyNote := "`" + c.Keys + "` must include `mainKey`, the key Grepr sends to the vendor with."
 	if c.MainKeyOptional {
@@ -64,6 +67,11 @@ func (c keyCredential) attributes() map[string]schema.Attribute {
 			// No validator: one that reports on this attribute makes Terraform print its source
 			// line, which holds the keys written as literals. validate checks it without a path.
 			MarkdownDescription: "The " + c.What + " you provide, by name. " + managed + " The API never returns a value, so a value changed outside Terraform is not detected. To learn what to do when an apply fails partway, see [If an apply fails partway](" + keyManagementURL + "#tf-keys-failure).",
+		},
+		c.Names: schema.SetAttribute{
+			Computed:            true,
+			ElementType:         types.StringType,
+			MarkdownDescription: "The names in `" + c.Keys + "`. A plan shows `" + c.Keys + "` only as `(sensitive value)`, and this attribute shows which names it adds and removes. A change to a value alone doesn't change it.",
 		},
 		c.Generated: schema.SetAttribute{
 			Optional:            true,
@@ -118,6 +126,69 @@ func planGeneratedValues(ctx context.Context, credentials []keyCredential, req r
 	}
 }
 
+// attributeValues is a plan or a state, read and written by attribute.
+type attributeValues interface {
+	GetAttribute(ctx context.Context, p path.Path, target any) diag.Diagnostics
+	SetAttribute(ctx context.Context, p path.Path, value any) diag.Diagnostics
+}
+
+// setKeyNames sets each credential's key names to the names in the keys that
+// the plan or state holds. It returns only its own diagnostics, so it still
+// sets them after a write that failed.
+func setKeyNames(ctx context.Context, credentials []keyCredential, values attributeValues) diag.Diagnostics {
+	var diags diag.Diagnostics
+	for _, c := range credentials {
+		var keys types.Map
+		diags.Append(values.GetAttribute(ctx, path.Root(c.Keys), &keys)...)
+		if diags.HasError() {
+			return diags
+		}
+		diags.Append(values.SetAttribute(ctx, path.Root(c.Names), namesOf(keys))...)
+	}
+	return diags
+}
+
+// planKeyNames plans the key names that a plan leaves unknown, as Terraform does
+// for a resource the plan changes. A plan that changes nothing keeps the state's
+// names, so state written before they existed doesn't plan an update that only
+// adds them; the next refresh fills them.
+//
+// Such state, which holds keys but no names, keeps them unknown even in a plan
+// that changes the resource: the apply plans again, and when a value unknown to
+// the first plan turns out unchanged, that plan changes nothing and keeps the
+// missing names.
+func planKeyNames(ctx context.Context, credentials []keyCredential, plan *tfsdk.Plan, state tfsdk.State) diag.Diagnostics {
+	var planned []keyCredential
+	for _, c := range credentials {
+		var names, stateNames types.Set
+		var stateKeys types.Map
+		diags := plan.GetAttribute(ctx, path.Root(c.Names), &names)
+		if !state.Raw.IsNull() {
+			diags.Append(state.GetAttribute(ctx, path.Root(c.Names), &stateNames)...)
+			diags.Append(state.GetAttribute(ctx, path.Root(c.Keys), &stateKeys)...)
+		}
+		if diags.HasError() {
+			return diags
+		}
+		writtenBeforeNames := stateNames.IsNull() && !stateKeys.IsNull()
+		if names.IsUnknown() && !writtenBeforeNames {
+			planned = append(planned, c)
+		}
+	}
+	return setKeyNames(ctx, planned, plan)
+}
+
+// namesOf is the names in keys: unknown while keys is, and null while it is.
+func namesOf(keys types.Map) types.Set {
+	switch {
+	case keys.IsUnknown():
+		return types.SetUnknown(types.StringType)
+	case keys.IsNull():
+		return types.SetNull(types.StringType)
+	}
+	return setOf(sortedKeys(keys.Elements()))
+}
+
 // named is the values of the given names.
 func named(values map[string]string, names []string) map[string]string {
 	result := map[string]string{}
@@ -161,6 +232,7 @@ type keyModel interface{ fields() keyFields }
 // or a type's first.
 type KeyMapModel struct {
 	Keys               types.Map `tfsdk:"keys"`
+	KeyNames           types.Set `tfsdk:"key_names"`
 	GeneratedKeys      types.Set `tfsdk:"generated_keys"`
 	GeneratedKeyValues types.Map `tfsdk:"generated_key_values"`
 }

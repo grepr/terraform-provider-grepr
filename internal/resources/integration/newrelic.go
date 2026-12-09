@@ -18,7 +18,7 @@ type NewRelicModel struct {
 }
 
 var newRelicLicenseKeys = keyCredential{
-	Route: "newrelic/license-keys", Keys: "keys", Generated: "generated_keys", Values: "generated_key_values",
+	Route: "newrelic/license-keys", Keys: "keys", Names: "key_names", Generated: "generated_keys", Values: "generated_key_values",
 	What: "license keys", DeprecatedAttributes: []string{"license_key"},
 }
 

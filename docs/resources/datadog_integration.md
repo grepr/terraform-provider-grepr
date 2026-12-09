@@ -93,10 +93,12 @@ output "agents_staging_api_key" {
 
 ### Read-Only
 
+- `client_token_key_names` (Set of String) The names in `client_token_keys`. A plan shows `client_token_keys` only as `(sensitive value)`, and this attribute shows which names it adds and removes. A change to a value alone doesn't change it.
 - `created_at` (String) Creation timestamp.
 - `generated_client_token_key_values` (Map of String, Sensitive) The values Grepr generated for `generated_client_token_keys`, by name. Grepr returns a generated value once, so a name that was adopted has none. It stays as it is until `generated_client_token_keys` changes, and is known after the apply that changes it.
 - `generated_key_values` (Map of String, Sensitive) The values Grepr generated for `generated_keys`, by name. Grepr returns a generated value once, so a name that was adopted has none. It stays as it is until `generated_keys` changes, and is known after the apply that changes it.
 - `id` (String) Integration ID.
+- `key_names` (Set of String) The names in `keys`. A plan shows `keys` only as `(sensitive value)`, and this attribute shows which names it adds and removes. A change to a value alone doesn't change it.
 - `organization_id` (String) Organization owning the integration.
 - `updated_at` (String) Last update timestamp.
 - `version` (Number) Integration version used for optimistic locking.

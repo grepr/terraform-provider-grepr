@@ -13,7 +13,7 @@ type SumoModel struct {
 }
 
 var sumoCollectorURLs = keyCredential{
-	Route: "sumo/endpoints", Keys: "keys", Generated: "generated_keys", Values: "generated_key_values",
+	Route: "sumo/endpoints", Keys: "keys", Names: "key_names", Generated: "generated_keys", Values: "generated_key_values",
 	What: "collector URLs", DeprecatedAttributes: []string{"endpoint"},
 }
 
