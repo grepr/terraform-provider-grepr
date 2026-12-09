@@ -244,6 +244,9 @@
             ],
             "type": "string"
           },
+          "template": {
+            "$ref": "#/components/schemas/AgentTemplateRef"
+          },
           "updatedAt": {
             "format": "date-time",
             "type": "string"
@@ -382,6 +385,9 @@
           },
           "systemPrompt": {
             "type": "string"
+          },
+          "template": {
+            "$ref": "#/components/schemas/AgentTemplateRef"
           },
           "worksOnIssues": {
             "description": "Whether the agent files and works on issues; null means true.",
@@ -1952,6 +1958,125 @@
             "$ref": "#/components/schemas/AgentSubscriptionCounts"
           }
         },
+        "type": "object"
+      },
+      "AgentTemplate": {
+        "description": "An agent template that Grepr ships.",
+        "properties": {
+          "defaults": {
+            "$ref": "#/components/schemas/AgentTemplateDefaults"
+          },
+          "description": {
+            "type": "string"
+          },
+          "guidanceSkillId": {
+            "description": "The platform skill that holds the template\u0027s guidance.",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "recommendedModels": {
+            "additionalProperties": {
+              "description": "The model to suggest for each provider.",
+              "type": "string"
+            },
+            "description": "The model to suggest for each provider.",
+            "type": "object"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "defaults",
+          "description",
+          "guidanceSkillId",
+          "id",
+          "name",
+          "recommendedModels",
+          "version"
+        ],
+        "type": "object"
+      },
+      "AgentTemplateDefaults": {
+        "properties": {
+          "automaticSignalMaxQueueAgeMinutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "changeApprovalMode": {
+            "enum": [
+              "REQUIRE_APPROVAL",
+              "AUTO_APPLY"
+            ],
+            "type": "string"
+          },
+          "concurrencyLimitPolicy": {
+            "enum": [
+              "QUEUE",
+              "DISCARD"
+            ],
+            "type": "string"
+          },
+          "enabledSkills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "maxConcurrentInvestigations": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxTokens": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxTurns": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "systemPrompt": {
+            "type": "string"
+          },
+          "worksOnIssues": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changeApprovalMode",
+          "enabledSkills",
+          "maxTurns",
+          "systemPrompt",
+          "worksOnIssues"
+        ],
+        "type": "object"
+      },
+      "AgentTemplateRef": {
+        "description": "The template an agent was created from.",
+        "properties": {
+          "id": {
+            "description": "The template\u0027s id.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The template version that filled the agent\u0027s settings.",
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
         "type": "object"
       },
       "AggregationAccumulator": {
@@ -16453,6 +16578,7 @@
                 "TRINO_QUERY_ENGINE",
                 "CHAT_TOOL_DETAILS",
                 "METRICS_PIPELINES",
+                "AGENT_TEMPLATES",
                 "UNKNOWN"
               ],
               "type": "string"
@@ -26432,7 +26558,7 @@
             "description": "Agent created successfully"
           },
           "400": {
-            "description": "A referenced model or MCP integration does not exist, or the schedule is invalid: not a five-field cron, fires under five minutes apart, an unknown timezone, or no agentMaxTokens to bound it"
+            "description": "A referenced model or MCP integration does not exist, the schedule is invalid (not a five-field cron, fires under five minutes apart, an unknown timezone, or no agentMaxTokens to bound it), or the request names an unknown agent template"
           },
           "401": {
             "description": "Unauthorized"
@@ -26592,6 +26718,42 @@
           }
         ],
         "summary": "List the agent roster",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/v1/agents/templates": {
+      "get": {
+        "description": "Returns the agent templates Grepr ships. Fill a create request from a template\u0027s defaults, add a name, a model, a service account and empty enabledTools and enabledMcpIntegrations lists, and name the template in the request.",
+        "operationId": "templates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AgentTemplate"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Templates retrieved successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "List agent templates",
         "tags": [
           "Agents"
         ]
