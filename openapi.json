@@ -14486,6 +14486,7 @@
             "reducer-logs-iceberg-table-source": "#/components/schemas/ReducerLogsQuerySource",
             "rule-engine": "#/components/schemas/LogsRuleEngine",
             "s3-file-source": "#/components/schemas/S3LogsFileSource",
+            "span-attributes-remapper": "#/components/schemas/SpanAttributesRemapper",
             "span-tagger": "#/components/schemas/SpanTagger",
             "spans-backfill-iceberg-table-source": "#/components/schemas/SpansBackfillIcebergTableSource",
             "spans-dedup-iceberg-table-sink": "#/components/schemas/SpanDedupIcebergTableSink",
@@ -14712,6 +14713,9 @@
           },
           {
             "$ref": "#/components/schemas/SpanTagger"
+          },
+          {
+            "$ref": "#/components/schemas/SpanAttributesRemapper"
           },
           {
             "$ref": "#/components/schemas/S3LogsFileSource"
@@ -19897,6 +19901,179 @@
         },
         "type": "object"
       },
+      "SpanAttributeAction": {
+        "description": "One step of a span attributes remapper. The action runs only when the attribute it reads is present on the span.",
+        "discriminator": {
+          "mapping": {
+            "COPY": "#/components/schemas/SpanAttributeCopyAction",
+            "DROP": "#/components/schemas/SpanAttributeDropAction",
+            "RENAME": "#/components/schemas/SpanAttributeRenameAction",
+            "SET": "#/components/schemas/SpanAttributeSetAction"
+          },
+          "propertyName": "action"
+        },
+        "properties": {
+          "action": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "SpanAttributeCopyAction": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SpanAttributeAction"
+          },
+          {
+            "properties": {
+              "from": {
+                "$ref": "#/components/schemas/SpanAttributeReference"
+              },
+              "to": {
+                "$ref": "#/components/schemas/SpanAttributeReference"
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "description": "Writes the value of one attribute to a different attribute, if the source is present. The source is kept. The destination is created if missing and overwritten if present.",
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "SpanAttributeDropAction": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SpanAttributeAction"
+          },
+          {
+            "properties": {
+              "attribute": {
+                "$ref": "#/components/schemas/SpanAttributeReference"
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "description": "Removes an attribute, if it is present.",
+        "required": [
+          "attribute"
+        ],
+        "type": "object"
+      },
+      "SpanAttributeReference": {
+        "description": "One attribute of a span, given by the map it lives in and its literal key.",
+        "properties": {
+          "key": {
+            "description": "The attribute key, used literally. Dots are part of the key.",
+            "example": "host.name",
+            "type": "string"
+          },
+          "scope": {
+            "description": "The attribute map of a span.",
+            "enum": [
+              "RESOURCE",
+              "INSTRUMENTATION_SCOPE",
+              "SPAN"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "scope"
+        ],
+        "type": "object"
+      },
+      "SpanAttributeRenameAction": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SpanAttributeAction"
+          },
+          {
+            "properties": {
+              "from": {
+                "$ref": "#/components/schemas/SpanAttributeReference"
+              },
+              "to": {
+                "$ref": "#/components/schemas/SpanAttributeReference"
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "description": "Moves the value of one attribute to a different key, if the source is present. The source is removed. The destination is created if missing and overwritten if present.",
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "SpanAttributeSetAction": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SpanAttributeAction"
+          },
+          {
+            "properties": {
+              "attribute": {
+                "$ref": "#/components/schemas/SpanAttributeReference"
+              },
+              "value": {
+                "description": "The fixed string to write. May be empty.",
+                "example": "apm-host",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "description": "Overwrites an attribute with a fixed string, if the attribute is present.",
+        "required": [
+          "attribute",
+          "value"
+        ],
+        "type": "object"
+      },
+      "SpanAttributesRemapper": {
+        "description": "Sets, copies, renames and drops span attributes with an ordered list of actions. Each action runs only when the attribute it reads is present.",
+        "properties": {
+          "actions": {
+            "default": [],
+            "description": "The actions to run on each span, top to bottom.",
+            "items": {
+              "$ref": "#/components/schemas/SpanAttributeAction"
+            },
+            "type": "array"
+          },
+          "name": {
+            "example": "operation_name",
+            "pattern": "[a-z0-9_]{1,128}",
+            "type": "string"
+          },
+          "type": {
+            "description": "Sets, copies, renames and drops span attributes.",
+            "enum": [
+              "span-attributes-remapper"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "actions",
+          "name",
+          "type"
+        ],
+        "type": "object",
+        "x-tags": [
+          "Transforms"
+        ]
+      },
       "SpanDedupIcebergTableSink": {
         "properties": {
           "datasetId": {
@@ -22951,6 +23128,9 @@
       "TraceReducerTemplateInput": {
         "description": "Schema for the trace reducer job graph.",
         "properties": {
+          "attributeRemapper": {
+            "$ref": "#/components/schemas/SpanAttributesRemapper"
+          },
           "datasetId": {
             "description": "The unique identifier for the dataset persisted by the trace reducer. When absent, no raw spans will be stored and no dedup sinks will be wired. At least one of `datasetId` or `sinks` must be provided for non-draft pipelines.",
             "pattern": "^[0-9a-z]{13}$",
