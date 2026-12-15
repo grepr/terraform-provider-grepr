@@ -5746,6 +5746,8 @@
         "properties": {
           "hostEnrichmentEnabled": {
             "default": false,
+            "deprecated": true,
+            "description": "Deprecated and ignored. A Datadog log source adds its hosts\u0027 tags to its logs, whatever this field says.",
             "type": "boolean"
           },
           "integrationId": {
