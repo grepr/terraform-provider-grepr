@@ -9201,7 +9201,7 @@
         "type": "string"
       },
       "IssueComment": {
-        "description": "A comment on an issue. A guidance comment, which only people write, is advice every later investigation on the issue\u0027s entities weighs; any other comment is a plain note.",
+        "description": "A comment on an issue. A guidance comment, which only people write, is shown to later investigations that read the issue: agents follow the decisions in it and check its claims of fact. Any other comment is a plain note.",
         "properties": {
           "author": {
             "$ref": "#/components/schemas/IssueActor"
@@ -9224,7 +9224,7 @@
             "type": "string"
           },
           "guidance": {
-            "description": "Whether it is guidance, which agents weigh as advice.",
+            "description": "Whether it is guidance, whose decisions agents follow and whose claims of fact they check.",
             "type": "boolean"
           },
           "guidanceSetAt": {
@@ -16009,7 +16009,7 @@
             "type": "string"
           },
           "guidance": {
-            "description": "Makes it guidance, advice every later investigation on the issue\u0027s entities weighs; people only.",
+            "description": "Makes it guidance, which later investigations that read the issue are shown: agents follow the decisions in it and check its claims of fact. People only.",
             "type": "boolean"
           },
           "lockedFieldProposal": {
@@ -19417,7 +19417,7 @@
         "description": "Makes a person\u0027s comment guidance, or stops it being guidance; people only.",
         "properties": {
           "guidance": {
-            "description": "Whether the comment is guidance, which agents weigh as advice.",
+            "description": "Whether the comment is guidance, whose decisions agents follow and whose claims of fact they check.",
             "type": "boolean"
           }
         },
@@ -23608,7 +23608,7 @@
             "type": "boolean"
           },
           "guidance": {
-            "description": "Makes `comment` a guidance comment, which agents weigh; people only, so closing as `IGNORED` with guidance is one call.",
+            "description": "Makes `comment` a guidance comment, whose decisions agents follow and whose claims of fact they check; people only, so closing as `IGNORED` with guidance is one call.",
             "type": "boolean"
           },
           "resolution": {
@@ -40345,7 +40345,7 @@
         ]
       },
       "post": {
-        "description": "Posts a comment, on an open or closed issue. A person may make it guidance, advice every later investigation on the issue\u0027s entities weighs.",
+        "description": "Posts a comment, on an open or closed issue. A person may make it guidance, which later investigations that read the issue are shown: agents follow the decisions in it and check its claims of fact.",
         "operationId": "comment",
         "parameters": [
           {
@@ -40487,7 +40487,7 @@
         ]
       },
       "patch": {
-        "description": "Makes a person\u0027s comment guidance, advice agents weigh, or stops it being guidance. People only; an agent\u0027s comment can never be guidance.",
+        "description": "Makes a person\u0027s comment guidance, whose decisions agents follow and whose claims of fact they check, or stops it being guidance. People only; an agent\u0027s comment can never be guidance.",
         "operationId": "setCommentGuidance",
         "parameters": [
           {
