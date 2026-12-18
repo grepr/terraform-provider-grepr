@@ -2095,18 +2095,18 @@
         "type": "object"
       },
       "AggregationDecl": {
-        "description": "One aggregation function declaration.",
+        "description": "One function an input applies.",
         "properties": {
           "args": {
             "default": [],
-            "description": "Function arguments, validated at pipeline construction. PERCENTILE accepts [rank], [rank, relativeAccuracy], or [rank, relativeAccuracy, maxNumBins].",
+            "description": "Only for PERCENTILE: the rank, from 0 to 1, then optionally the relative accuracy and the most bins, such as [0.95] or [0.95, 0.01, 2048].",
             "items": {
               "type": "number"
             },
             "type": "array"
           },
           "as": {
-            "description": "Output suffix. Omitted \u003d preserve source metric name; in rule conditions the output is addressed as `\u003calias\u003e.val` (at most one as-less aggregation per block).",
+            "description": "A name for this value: the condition reads it as \u003cinput\u003e.\u003cas\u003e. Without it, the value is \u003cinput\u003e.val; at most one function per input can leave it out.",
             "type": "string"
           },
           "fn": {
@@ -2130,6 +2130,44 @@
         },
         "required": [
           "type"
+        ],
+        "type": "object"
+      },
+      "AllowanceUsage": {
+        "description": "One product with an included quantity, and how much of it has been used.",
+        "properties": {
+          "brickId": {
+            "description": "SalesBricks brick id of the product.",
+            "type": "string"
+          },
+          "included": {
+            "description": "Quantity the plan includes.",
+            "type": "number"
+          },
+          "productName": {
+            "description": "Product name (e.g. \"Agent Runtime - Minute\").",
+            "type": "string"
+          },
+          "remaining": {
+            "description": "Included quantity left. Negative when usage has gone past the included quantity; the magnitude is then the overage. For an allowance that renews monthly this is measured against the reporting period\u0027s usage, otherwise against the cumulative usage.",
+            "type": "number"
+          },
+          "usedCumulative": {
+            "description": "Quantity used cumulatively since the contract started.",
+            "type": "number"
+          },
+          "usedThisPeriod": {
+            "description": "Quantity used during the reporting period.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "brickId",
+          "included",
+          "productName",
+          "remaining",
+          "usedCumulative",
+          "usedThisPeriod"
         ],
         "type": "object"
       },
@@ -2853,33 +2891,65 @@
         ],
         "type": "object"
       },
-      "AnomalyActions": {
-        "description": "Actions applied when an object is flagged anomalous.",
-        "properties": {
-          "backfillLogs": {
-            "$ref": "#/components/schemas/AnomalyLogsBackfill"
+      "AnomalyConfig": {
+        "description": "An anomaly rule: what it watches, when it fires, and what it does.",
+        "example": {
+          "actions": [
+            {
+              "on": [
+                "start",
+                "end"
+              ],
+              "target": "\u003ca notification target id\u003e",
+              "type": "hook"
+            },
+            {
+              "type": "deaggregate"
+            }
+          ],
+          "anomalyDuration": "PT10M",
+          "condition": "cpu.val \u003e 90",
+          "from": {
+            "cpu": {
+              "aggregations": [
+                {
+                  "fn": "AVG"
+                }
+              ],
+              "filters": {
+                "attributeFilters": {
+                  "env": "prod"
+                }
+              },
+              "groupBy": [],
+              "source": "system.cpu.user",
+              "window": "PT5M"
+            }
           },
-          "backfillMetrics": {
-            "$ref": "#/components/schemas/AnomalyMetricsBackfill"
-          },
-          "objectMetricsPassthrough": {
-            "$ref": "#/components/schemas/ObjectMetricsPassthrough"
+          "name": "high-cpu",
+          "per": {
+            "tags": [
+              "host"
+            ]
           }
         },
-        "type": "object"
-      },
-      "AnomalyConfig": {
-        "description": "One anomaly rule.",
         "properties": {
+          "actions": {
+            "description": "What the rule does when an episode starts, and when it ends for a notification that asks for the end. Absent or empty, the rule only records its episodes.",
+            "items": {
+              "$ref": "#/components/schemas/RuleAction"
+            },
+            "type": "array"
+          },
           "anomalyDuration": {
-            "description": "START..END lifecycle window after the last triggering datapoint.",
-            "example": "PT20.345S",
+            "description": "How long an episode stays open after the rule last fired for its key. If the rule fires again within it, the episode goes on. Like Prometheus\u0027s keep_firing_for. At most 366 days.",
+            "example": "PT10M",
             "format": "ISO-8601",
             "type": "string"
           },
           "condition": {
-            "description": "Scalar SQL condition that fires the rule.",
-            "example": "obj.avg \u003e coh.p90",
+            "description": "When the rule fires: a SQL expression over the inputs\u0027 values, such as cpu.val \u003e 90 or errors.val \u003e 0.05 * requests.val. At most 4,096 characters.",
+            "example": "cpu.val \u003e 90",
             "type": "string"
           },
           "from": {
@@ -2887,22 +2957,26 @@
               "$ref": "#/components/schemas/MetricAggregation"
             },
             "default": {},
-            "description": "Alias → aggregation declaration.",
+            "description": "The rule\u0027s inputs, by a name you choose: each reads a metric, aggregated over a window. The condition reads an input\u0027s value as \u003cname\u003e.val, or \u003cname\u003e.\u003cas\u003e for an aggregation with as.",
             "type": "object"
           },
-          "joinOn": {
-            "default": [],
-            "description": "SQL join expressions linking aliases.",
-            "items": {
-              "description": "SQL join expressions linking aliases.",
-              "type": "string"
-            },
-            "type": "array"
-          },
           "name": {
-            "description": "Unique rule name.",
+            "description": "The rule\u0027s name, unique in the pipeline: letters, digits, _ and -, at most 64 characters.",
             "example": "top_decile_cpu",
             "type": "string"
+          },
+          "newKeyDelay": {
+            "description": "How long a new key waits before the rule can fire for it, from the end of its first rollup with data. The wait starts again after all of the key\u0027s input windows are empty. Like Datadog\u0027s new_group_delay. 0 to 86,400 seconds.",
+            "example": "PT1M",
+            "format": "ISO-8601",
+            "type": "string"
+          },
+          "per": {
+            "$ref": "#/components/schemas/RuleKey"
+          },
+          "requireFullWindow": {
+            "description": "Check a key only when every input has data in its window\u0027s first rollup; gaps later in the window are fine. While checks are skipped, an open episode can end. Like Datadog\u0027s require_full_window.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2913,75 +2987,184 @@
         ],
         "type": "object"
       },
-      "AnomalyLogsBackfill": {
-        "description": "When an object turns anomalous, backfill the logs carrying its identity tags from a logs dataset to these sinks, over the lookback before the anomaly\u0027s start.",
+      "AnomalyEpisode": {
+        "description": "An anomaly episode: one key of one rule, from when it started firing until it ended.",
         "properties": {
-          "datasetId": {
-            "description": "The logs dataset to read. Required when enabled.",
-            "pattern": "[a-z0-9]{1,13}",
+          "end": {
+            "description": "When the episode ended, a data time. Absent while it is open.",
+            "format": "date-time",
             "type": "string"
           },
-          "enabled": {
-            "default": false,
-            "description": "Whether the action runs.",
-            "type": "boolean"
-          },
-          "lookback": {
-            "default": "PT1H",
-            "description": "How long before the anomaly\u0027s start the backfill reads. Default one hour.",
-            "example": "PT20.345S",
-            "format": "ISO-8601",
+          "endReason": {
+            "description": "How the episode ended: \u0027ended\u0027 (the pipeline reported the end), \u0027cleared\u0027 (Grepr ended it after the pipeline stopped reporting it), or \u0027removed\u0027 (the pipeline was deleted or lost its last metrics reducer). Absent while it is open.",
             "type": "string"
           },
-          "sinks": {
-            "default": [],
-            "description": "The log sinks to send the backfilled logs to. Required when enabled.",
-            "items": {
-              "$ref": "#/components/schemas/Operation"
+          "id": {
+            "description": "The episode\u0027s id, unique within the pipeline.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "inputs": {
+            "additionalProperties": {
+              "description": "Each input\u0027s value at the first firing Grepr reported for the episode, which can be later than start, named as the condition reads it, such as \u0027cpu.val\u0027. Absent when the values weren\u0027t recorded for the episode, for example when the rule\u0027s inputs changed after it started.",
+              "format": "double",
+              "type": "number"
             },
+            "description": "Each input\u0027s value at the first firing Grepr reported for the episode, which can be later than start, named as the condition reads it, such as \u0027cpu.val\u0027. Absent when the values weren\u0027t recorded for the episode, for example when the rule\u0027s inputs changed after it started.",
+            "example": {
+              "cpu.val": 93.4
+            },
+            "type": "object"
+          },
+          "key": {
+            "description": "The episode\u0027s tags as one text, such as \u0027host:web-1, env:prod\u0027, which the history\u0027s key filter matches. Long names and values are shortened.",
+            "example": "pod:web-1, region:eu",
+            "type": "string"
+          },
+          "lastFiringAt": {
+            "description": "The last recorded firing, a data time. It can lag the latest firing by a minute, and further while the pipeline\u0027s reports are delayed. For an episode first seen closed, its end.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "notification": {
+            "description": "Whether the episode was selected for notification: \u0027sent\u0027 (selected; not a delivery receipt), \u0027held_back\u0027 (the rule reached its hourly notification limit, so nobody is told), or \u0027none\u0027 (no decision yet, or no usable target).",
+            "type": "string"
+          },
+          "notifications": {
+            "description": "The current delivery for each of the episode\u0027s targets, at most 20, including ones still waiting to be sent. Empty when Grepr made no delivery, such as for an episode held back by the hourly limit.",
+            "items": {
+              "$ref": "#/components/schemas/EpisodeNotification"
+            },
+            "maxItems": 20,
+            "minItems": 0,
             "type": "array"
           },
-          "tagKeys": {
-            "additionalProperties": {
-              "description": "Optional: the logs field each identity tag key is under, where it differs from the metrics tag key, such as {\"host\": \"hostname\"}. Absent keys are used as they are.",
-              "type": "string"
+          "projectedEnd": {
+            "description": "When the episode is estimated to end if its key doesn\u0027t fire again, a data time, as last recorded. For a closed episode, read end instead.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "rule": {
+            "description": "The rule\u0027s name. A removed rule keeps its name.",
+            "type": "string"
+          },
+          "start": {
+            "description": "When the episode started, a data time.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "description": "\u0027open\u0027 or \u0027closed\u0027.",
+            "type": "string"
+          },
+          "subject": {
+            "description": "The episode\u0027s tags, by tag name, as they were when it was recorded. Long names and values are shortened.",
+            "items": {
+              "$ref": "#/components/schemas/SubjectTag"
             },
-            "default": {},
-            "description": "Optional: the logs field each identity tag key is under, where it differs from the metrics tag key, such as {\"host\": \"hostname\"}. Absent keys are used as they are.",
-            "type": "object"
+            "type": "array"
           }
         },
+        "required": [
+          "id",
+          "key",
+          "lastFiringAt",
+          "notification",
+          "notifications",
+          "projectedEnd",
+          "rule",
+          "start",
+          "state",
+          "subject"
+        ],
         "type": "object"
       },
-      "AnomalyMetricsBackfill": {
-        "description": "When an object turns anomalous, backfill every metric of the object from the pipeline\u0027s metrics lake to its Datadog sinks, over the lookback before the anomaly\u0027s start.",
+      "AnomalyGap": {
+        "description": "A time when some episodes might not have been recorded. Its from and to can enclose several separate times and reach past this page\u0027s part of the range, so it isn\u0027t the length of one outage.",
         "properties": {
-          "datasetId": {
-            "description": "The pipeline\u0027s metrics lake dataset. Required when enabled; the metrics reducer template fills it.",
-            "pattern": "[a-z0-9]{1,13}",
+          "from": {
+            "description": "The start of the time when episodes might be missing, a data time.",
+            "format": "date-time",
             "type": "string"
           },
-          "enabled": {
-            "default": false,
-            "description": "Whether the action runs.",
-            "type": "boolean"
-          },
-          "lookback": {
-            "default": "PT1H",
-            "description": "How long before the anomaly\u0027s start the backfill reads. Default one hour.",
-            "example": "PT20.345S",
-            "format": "ISO-8601",
+          "rule": {
+            "description": "The rule whose episodes might be missing. Absent when any rule might be affected.",
             "type": "string"
           },
-          "sinks": {
-            "default": [],
-            "description": "The pipeline\u0027s Datadog metrics sinks the backfill sends to. Required when enabled; the metrics reducer template fills them.",
-            "items": {
-              "$ref": "#/components/schemas/Operation"
-            },
-            "type": "array"
+          "to": {
+            "description": "The end of the time when episodes might be missing, a data time.",
+            "format": "date-time",
+            "type": "string"
           }
         },
+        "required": [
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "AnomalyHistoryPage": {
+        "properties": {
+          "episodes": {
+            "description": "The episodes on this page, newest start first.",
+            "items": {
+              "$ref": "#/components/schemas/AnomalyEpisode"
+            },
+            "type": "array"
+          },
+          "gaps": {
+            "description": "Times on this page\u0027s part of the range when some episodes might not have been recorded, for example while the pipeline was stopped. Check each page: an empty list on one page says nothing about the others. Empty when state is open.",
+            "items": {
+              "$ref": "#/components/schemas/AnomalyGap"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Pass as cursor, with the same other parameters, to get the next page. Absent on the last page.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "episodes",
+          "gaps"
+        ],
+        "type": "object"
+      },
+      "AnomalySummary": {
+        "properties": {
+          "from": {
+            "description": "The start of the range the rules\u0027 started, notified and heldBack counts cover, inclusive.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "notificationsPaused": {
+            "description": "True when the pipeline\u0027s data is an hour or more behind. New notification decisions wait until it is less than an hour behind; episodes are still recorded.",
+            "type": "boolean"
+          },
+          "reportedAt": {
+            "description": "The data time of the pipeline\u0027s latest report. Absent before the first report. It can move back while the pipeline reprocesses older data, so some episodes can be newer.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "rules": {
+            "description": "The pipeline\u0027s rules, by name. It can leave out rules that were removed; for every open episode, page through the history with state\u003dopen.",
+            "items": {
+              "$ref": "#/components/schemas/RuleAnomalySummary"
+            },
+            "type": "array"
+          },
+          "to": {
+            "description": "The end of the range the rules\u0027 started, notified and heldBack counts cover, exclusive.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "notificationsPaused",
+          "rules",
+          "to"
+        ],
         "type": "object"
       },
       "Anthropic": {
@@ -3732,7 +3915,7 @@
         ]
       },
       "BackfillProgress": {
-        "description": "What a logs backfill is doing, and how far it is.",
+        "description": "What a logs or metrics backfill is doing, and how far it is. A logs backfill counts events; a metrics backfill counts points. A count that is left out is not known; it is not zero.",
         "properties": {
           "bytesScanned": {
             "description": "The bytes the backfill\u0027s current query has scanned.",
@@ -3779,6 +3962,46 @@
               "DELETED"
             ],
             "type": "string"
+          },
+          "pointsDelivered": {
+            "additionalProperties": {
+              "description": "A metrics backfill\u0027s points in the requests each vendor accepted, by vendor integration id. A point counts once for its accepted request, however many times that request was retried. A point the backfill read twice, for one series and timestamp, counts twice in pointsRead and once or twice here: once when the later copy replaced the earlier one before it was sent. So a finished backfill can show fewer points delivered than read with no failed request. Counts sampled while the backfill sends can disagree, such as more delivered than read, or an accepted request without its points; such a sample leaves out pointsDelivered and requestsSucceeded rather than show them. While the backfill runs, a later sample shows them again; once it was cancelled, the sample kept then is its last, so they stay out.",
+              "format": "int64",
+              "type": "integer"
+            },
+            "default": {},
+            "description": "A metrics backfill\u0027s points in the requests each vendor accepted, by vendor integration id. A point counts once for its accepted request, however many times that request was retried. A point the backfill read twice, for one series and timestamp, counts twice in pointsRead and once or twice here: once when the later copy replaced the earlier one before it was sent. So a finished backfill can show fewer points delivered than read with no failed request. Counts sampled while the backfill sends can disagree, such as more delivered than read, or an accepted request without its points; such a sample leaves out pointsDelivered and requestsSucceeded rather than show them. While the backfill runs, a later sample shows them again; once it was cancelled, the sample kept then is its last, so they stay out.",
+            "type": "object"
+          },
+          "pointsRead": {
+            "additionalProperties": {
+              "description": "A metrics backfill\u0027s points each vendor\u0027s sink queued to send, by vendor integration id: the points it read, less distributions, which a backfill doesn\u0027t send, and points older than the sink\u0027s late-data limit. A vendor appears once its sink starts. Like every count of a metrics backfill, it is the job\u0027s latest attempt\u0027s, so if the job restarts its counts start again. For a backfill that failed, it is what the sink had counted when it failed, so a request a vendor accepted just then may be missing. For one that was cancelled, it is the last count the job reported before the cancel, which can be some seconds of sending behind its sinks, and is left out when the sink had only just started.",
+              "format": "int64",
+              "type": "integer"
+            },
+            "default": {},
+            "description": "A metrics backfill\u0027s points each vendor\u0027s sink queued to send, by vendor integration id: the points it read, less distributions, which a backfill doesn\u0027t send, and points older than the sink\u0027s late-data limit. A vendor appears once its sink starts. Like every count of a metrics backfill, it is the job\u0027s latest attempt\u0027s, so if the job restarts its counts start again. For a backfill that failed, it is what the sink had counted when it failed, so a request a vendor accepted just then may be missing. For one that was cancelled, it is the last count the job reported before the cancel, which can be some seconds of sending behind its sinks, and is left out when the sink had only just started.",
+            "type": "object"
+          },
+          "requestsFailed": {
+            "additionalProperties": {
+              "description": "A metrics backfill\u0027s failed request attempts to each vendor, by vendor integration id. An attempt is a call whose outcome the backfill sees; it fails on a refusal, which includes a redirect, an error, or no answer in time, which the vendor may still have received. The HTTP client repeats some answers within one call, such as a 408 or a 503 with Retry-After: 0, and that call counts once, by its last answer. So a request whose calls failed three times before one was accepted counts three here and one in requestsSucceeded.",
+              "format": "int64",
+              "type": "integer"
+            },
+            "default": {},
+            "description": "A metrics backfill\u0027s failed request attempts to each vendor, by vendor integration id. An attempt is a call whose outcome the backfill sees; it fails on a refusal, which includes a redirect, an error, or no answer in time, which the vendor may still have received. The HTTP client repeats some answers within one call, such as a 408 or a 503 with Retry-After: 0, and that call counts once, by its last answer. So a request whose calls failed three times before one was accepted counts three here and one in requestsSucceeded.",
+            "type": "object"
+          },
+          "requestsSucceeded": {
+            "additionalProperties": {
+              "description": "A metrics backfill\u0027s requests each vendor accepted, by vendor integration id. Left out with pointsDelivered when a sample disagrees with itself.",
+              "format": "int64",
+              "type": "integer"
+            },
+            "default": {},
+            "description": "A metrics backfill\u0027s requests each vendor accepted, by vendor integration id. Left out with pointsDelivered when a sample disagrees with itself.",
+            "type": "object"
           },
           "selectingMillis": {
             "description": "How long the backfill\u0027s current query has queued and run.",
@@ -3890,21 +4113,42 @@
         "type": "object"
       },
       "BillingSummaryResponse": {
-        "description": "Per-period billing summary: contract bounds, period, summary.",
+        "description": "Per-period billing summary: contract bounds, period, summary, usage pools, allowances.",
         "properties": {
+          "allowances": {
+            "default": [],
+            "description": "Products with an included quantity that the summary does not already list per metric; empty when the plan has none.",
+            "items": {
+              "$ref": "#/components/schemas/AllowanceUsage"
+            },
+            "type": "array"
+          },
+          "commitments": {
+            "$ref": "#/components/schemas/CommittedPools"
+          },
           "contract": {
             "$ref": "#/components/schemas/Contract"
           },
           "period": {
             "$ref": "#/components/schemas/PeriodEntry"
           },
+          "pools": {
+            "default": [],
+            "description": "Every usage pool on the subscription with its products\u0027 credit draw; empty when the plan has none.",
+            "items": {
+              "$ref": "#/components/schemas/PoolUsage"
+            },
+            "type": "array"
+          },
           "summary": {
             "$ref": "#/components/schemas/BillingSummary"
           }
         },
         "required": [
+          "allowances",
           "contract",
           "period",
+          "pools",
           "summary"
         ],
         "type": "object"
@@ -4438,6 +4682,62 @@
           "Sources"
         ]
       },
+      "CommittedPools": {
+        "description": "Every committed usage pool in dollars, and their total.",
+        "properties": {
+          "committed": {
+            "description": "Dollars committed across every pool.",
+            "type": "number"
+          },
+          "overage": {
+            "description": "Dollars of overage, summed over the pools that are overdrawn.",
+            "type": "number"
+          },
+          "overagePercent": {
+            "description": "Whole percent of the total commitment that the overage is, rounded half up. Null when nothing was committed.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "pools": {
+            "default": [],
+            "description": "One row per committed pool, ordered by pool name.",
+            "items": {
+              "$ref": "#/components/schemas/PoolCommitment"
+            },
+            "type": "array"
+          },
+          "resetsEachPeriod": {
+            "description": "True when the commitments reset each period (monthly plans): the amounts then cover this period only and there is no usage before it.",
+            "type": "boolean"
+          },
+          "unused": {
+            "description": "Dollars left unused, summed over the pools that are not overdrawn.",
+            "type": "number"
+          },
+          "unusedPercent": {
+            "description": "Whole percent of the total commitment that is unused, rounded half up. Null when nothing was committed.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "usedCumulative": {
+            "description": "Dollars used across every pool since the contract started.",
+            "type": "number"
+          },
+          "usedThisPeriod": {
+            "description": "Dollars used across every pool during the reporting period.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "committed",
+          "overage",
+          "pools",
+          "unused",
+          "usedCumulative",
+          "usedThisPeriod"
+        ],
+        "type": "object"
+      },
       "CompleteSpan": {
         "description": "A complete span with its resource and instrumentation scope context.",
         "properties": {
@@ -4706,21 +5006,6 @@
           "endDate",
           "startDate"
         ],
-        "type": "object"
-      },
-      "Count": {
-        "description": "A name, key or value with about how many series carry it.",
-        "properties": {
-          "name": {
-            "description": "The name, key or value, exactly as stored.",
-            "type": "string"
-          },
-          "series": {
-            "description": "About how many series carry it: the largest count any hour saw.",
-            "format": "int64",
-            "type": "integer"
-          }
-        },
         "type": "object"
       },
       "CoveredSignal": {
@@ -5936,6 +6221,16 @@
             "description": "Whether the source also handles the Datadog Agent\u0027s payloads other than metrics: its events, on the events output, and its host payloads, on the agent-payloads output.",
             "type": "boolean"
           },
+          "hostlessPartitionTags": {
+            "default": [],
+            "description": "Set by Grepr; leave it unset.",
+            "items": {
+              "default": "[]",
+              "description": "Set by Grepr; leave it unset.",
+              "type": "string"
+            },
+            "type": "array"
+          },
           "identifyingKeys": {
             "default": [
               "env"
@@ -5981,7 +6276,7 @@
           },
           "softLateDeadline": {
             "default": "PT15S",
-            "description": "How long to wait for late points before a window\u0027s first send.",
+            "description": "How long the source waits for late points. Set by Grepr; leave it unset.",
             "example": "PT20.345S",
             "format": "ISO-8601",
             "type": "string"
@@ -6002,7 +6297,7 @@
           },
           "watermarkInterval": {
             "default": "PT1S",
-            "description": "How often the job\u0027s watermarks advance, which paces a metrics reducer\u0027s first sends and expiries. It sets the job\u0027s watermark interval over the job-level one. At least a millisecond.",
+            "description": "Set by Grepr; leave it unset.",
             "example": "PT20.345S",
             "format": "ISO-8601",
             "type": "string"
@@ -6488,6 +6783,146 @@
         ],
         "type": "object"
       },
+      "Deaggregation": {
+        "description": "How the raw series of an anomalous key go out, for every rule with a deaggregate action.",
+        "properties": {
+          "excludeFromAggregates": {
+            "default": true,
+            "description": "True, the default: while a key is anomalous, its raw points replace its share of the rollups. False: they go out as a copy beside the rollups. Cumulative series always stay in the rollups.",
+            "type": "boolean"
+          },
+          "metricSuffix": {
+            "default": "",
+            "description": "A suffix for the raw points\u0027 metric names, such as \u0027.raw\u0027, which makes \u0027cpu.usage\u0027 \u0027cpu.usage.raw\u0027. Empty by default: raw points keep their names. Pick a suffix no output already uses: points with the same name, tags and time can replace rollups.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveriesPage": {
+        "properties": {
+          "items": {
+            "description": "The deliveries of this page.",
+            "items": {
+              "$ref": "#/components/schemas/TargetDelivery"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "Pass as cursor to get the next page; absent on the last page.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveryAttempt": {
+        "properties": {
+          "attemptNo": {
+            "description": "Position in the recorded delivery history, starting at 1; a target test returns 1.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "attemptedAt": {
+            "description": "When the attempt was made.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "channel": {
+            "description": "How the target was reached.",
+            "enum": [
+              "http",
+              "email"
+            ],
+            "type": "string"
+          },
+          "durationMs": {
+            "description": "How long the attempt took, in milliseconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "errorClass": {
+            "description": "Why there is no status, when there is none.",
+            "enum": [
+              "policy",
+              "dns",
+              "refused",
+              "timeout",
+              "tls",
+              "protocol",
+              "other",
+              "unavailable",
+              "abandoned",
+              "rate_limited"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "description": "Which episode message this attempt was for. Attempts in a row with the same one are tries of one message. Absent for a target test.",
+            "enum": [
+              "started",
+              "ended",
+              "fired_and_ended",
+              "firing_again"
+            ],
+            "type": "string"
+          },
+          "outcome": {
+            "description": "What the attempt came to.",
+            "enum": [
+              "delivered",
+              "retry",
+              "given_up",
+              "dropped"
+            ],
+            "type": "string"
+          },
+          "request": {
+            "additionalProperties": {
+              "description": "What was sent: for a webhook the method, the URL\u0027s origin and an elided path, the header names with masked values and the body; for an email the sender, recipients, subject and body.",
+              "type": "object"
+            },
+            "description": "What was sent: for a webhook the method, the URL\u0027s origin and an elided path, the header names with masked values and the body; for an email the sender, recipients, subject and body.",
+            "type": "object"
+          },
+          "responseBody": {
+            "description": "The start of the receiver\u0027s body, at most 2 KB.",
+            "type": "string"
+          },
+          "responseHeaders": {
+            "additionalProperties": {
+              "description": "The receiver\u0027s headers, with credential headers masked.",
+              "type": "string"
+            },
+            "description": "The receiver\u0027s headers, with credential headers masked.",
+            "type": "object"
+          },
+          "responseStatus": {
+            "description": "The receiver\u0027s status; absent when it gave none.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "responseTruncated": {
+            "description": "Whether the receiver\u0027s body was longer than what is shown.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveryDetail": {
+        "properties": {
+          "attempts": {
+            "description": "Its attempts, first to last.",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryAttempt"
+            },
+            "type": "array"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/TargetDelivery"
+          }
+        },
+        "type": "object"
+      },
       "DiscardingSink": {
         "description": "Sink that discards all of its input.",
         "properties": {
@@ -6629,6 +7064,35 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "EpisodeNotification": {
+        "description": "One target\u0027s current delivery for an episode.",
+        "properties": {
+          "deliveryId": {
+            "description": "Pass to GET /v1/notification-targets/{id}/deliveries/{deliveryId} with this targetId to see the delivery\u0027s attempts, while the target exists.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "event": {
+            "description": "What the current delivery is for: \u0027start\u0027 or \u0027end\u0027.",
+            "type": "string"
+          },
+          "state": {
+            "description": "Where the delivery stands: \u0027pending\u0027 (queued or sending), \u0027delivered\u0027, \u0027given_up\u0027 (no more attempts planned for this update; the target\u0027s deliveries say why), \u0027waiting\u0027 (for the event the target asked for, such as the end), \u0027muted\u0027 (not sent: this episode already notified after it closed and fired again), or \u0027up_to_date\u0027 (nothing new to send). Treat any other value as unknown.",
+            "type": "string"
+          },
+          "targetId": {
+            "description": "The notification target\u0027s id.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deliveryId",
+          "event",
+          "state",
+          "targetId"
+        ],
         "type": "object"
       },
       "ErrorDetails": {
@@ -7157,16 +7621,16 @@
         "type": "object"
       },
       "FilterPrimitive": {
-        "description": "Combined metric-name + attribute-value filter.",
+        "description": "Which series an input reads: by metric name and by tag values.",
         "properties": {
           "attributeFilters": {
             "additionalProperties": {
-              "description": "Tag key → value pattern, a glob or an RE2 regex after r/ that matches the whole value, each key read from a series\u0027 merged attributes. All entries must match.",
+              "description": "Tag key → value pattern, a glob or an RE2 regex after r/ that matches the whole value, such as {\"env\": \"prod\"}. Every entry must match.",
               "example": "{\"env\":\"prod\"}",
               "type": "string"
             },
             "default": {},
-            "description": "Tag key → value pattern, a glob or an RE2 regex after r/ that matches the whole value, each key read from a series\u0027 merged attributes. All entries must match.",
+            "description": "Tag key → value pattern, a glob or an RE2 regex after r/ that matches the whole value, such as {\"env\": \"prod\"}. Every entry must match.",
             "example": {
               "env": "prod"
             },
@@ -7841,7 +8305,7 @@
             "type": "integer"
           },
           "patternId": {
-            "description": "Reads only the logs the reducer assigned to this pattern. The filter applies before the source's sortOrder and limit, so limit counts only the pattern's logs. A limit written in the query itself still applies first.",
+            "description": "Reads only the logs the reducer assigned to this pattern. The filter applies before the source\u0027s sortOrder and limit, so limit counts only the pattern\u0027s logs. A limit written in the query itself still applies first.",
             "example": "\"0SJ2SSZ6NXPYY\"",
             "type": "string"
           },
@@ -8215,13 +8679,13 @@
         "properties": {
           "keys": {
             "default": [],
-            "description": "Tag keys that group objects into cohorts, such as env. Each reads a series\u0027 merged attributes: its own tags, then its scope\u0027s, then its resource\u0027s, a tag the source identifies by winning over one it only describes by. A key the source sends only as descriptive is absent: to group by a tag the source describes by default, declare it identifying at the source too. A series missing a key forms a cohort of its other keys\u0027 values. A rule that aggregates across objects writes each key back where the series had it, on its resource, its scope or itself, each object key with the cohort\u0027s id, the first series of a window deciding where its series differ, and carries the id as grepr.cohort, a series tag. The id is cohort_ followed by the cohort\u0027s pairs as key-value, sorted and joined by _, then _ and 6 characters (0-9a-z) of the pairs\u0027 hash, which tells apart pairs that render alike, as in cohort_env-prod_service-api_\u003chash\u003e. A long id\u0027s pairs are cut so that each tag it\u0027s written in fits Datadog\u0027s 200 characters, hash included. A bare tag is its key alone; the id is the bare cohort, with no hash, when every key is absent, and cohort-default for a reducer without cohort keys.",
+            "description": "Tag keys that group objects into cohorts, such as env. A series without one of the keys is grouped by its other keys. To group by a tag the source only describes by default, declare it identifying at the source too. A rule that aggregates across objects tags each result with grepr.cohort, the cohort\u0027s id, such as cohort_env-prod_service-api_ followed by a short hash.",
             "example": [
               "env",
               "cluster"
             ],
             "items": {
-              "description": "Tag keys that group objects into cohorts, such as env. Each reads a series\u0027 merged attributes: its own tags, then its scope\u0027s, then its resource\u0027s, a tag the source identifies by winning over one it only describes by. A key the source sends only as descriptive is absent: to group by a tag the source describes by default, declare it identifying at the source too. A series missing a key forms a cohort of its other keys\u0027 values. A rule that aggregates across objects writes each key back where the series had it, on its resource, its scope or itself, each object key with the cohort\u0027s id, the first series of a window deciding where its series differ, and carries the id as grepr.cohort, a series tag. The id is cohort_ followed by the cohort\u0027s pairs as key-value, sorted and joined by _, then _ and 6 characters (0-9a-z) of the pairs\u0027 hash, which tells apart pairs that render alike, as in cohort_env-prod_service-api_\u003chash\u003e. A long id\u0027s pairs are cut so that each tag it\u0027s written in fits Datadog\u0027s 200 characters, hash included. A bare tag is its key alone; the id is the bare cohort, with no hash, when every key is absent, and cohort-default for a reducer without cohort keys.",
+              "description": "Tag keys that group objects into cohorts, such as env. A series without one of the keys is grouped by its other keys. To group by a tag the source only describes by default, declare it identifying at the source too. A rule that aggregates across objects tags each result with grepr.cohort, the cohort\u0027s id, such as cohort_env-prod_service-api_ followed by a short hash.",
               "example": "[\"env\",\"cluster\"]",
               "type": "string"
             },
@@ -8310,6 +8774,14 @@
           "value"
         ],
         "type": "object"
+      },
+      "HookEvent": {
+        "description": "An episode event a hook is sent for: start or end.",
+        "enum": [
+          "start",
+          "end"
+        ],
+        "type": "string"
       },
       "HumanMemoryEdit": {
         "properties": {
@@ -8912,6 +9384,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "externalTicket": {
+            "$ref": "#/components/schemas/IssueExternalTicket"
+          },
           "fingerprint": {
             "description": "An optional free-form key for exact-match search, or null.",
             "type": "string"
@@ -9020,6 +9495,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "ticketSend": {
+            "$ref": "#/components/schemas/IssueTicketSend"
           },
           "title": {
             "description": "One line naming the problem.",
@@ -9462,6 +9940,39 @@
         ],
         "type": "object"
       },
+      "IssueExternalTicket": {
+        "description": "The ticket an issue was sent to in an external system.",
+        "properties": {
+          "created": {
+            "description": "True when Grepr created the ticket; false when it found the ticket in the ticketing system by the issue\u0027s label.",
+            "type": "boolean"
+          },
+          "integrationId": {
+            "description": "The integration the ticket was created or found through.",
+            "type": "string"
+          },
+          "key": {
+            "description": "The ticket\u0027s key in that system, such as `OPS-12`.",
+            "type": "string"
+          },
+          "system": {
+            "description": "The ticketing system, such as `jira`.",
+            "type": "string"
+          },
+          "url": {
+            "description": "The web page of the ticket, an http(s) URL.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "created",
+          "integrationId",
+          "key",
+          "system",
+          "url"
+        ],
+        "type": "object"
+      },
       "IssueFieldChange": {
         "description": "One field\u0027s value before and after a change, as JSON.",
         "properties": {
@@ -9733,6 +10244,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "externalTicket": {
+            "$ref": "#/components/schemas/IssueExternalTicket"
+          },
           "guidanceCount": {
             "description": "How many of its comments are guidance from people.",
             "format": "int32",
@@ -9860,6 +10374,44 @@
         },
         "type": "object"
       },
+      "IssueTicketSend": {
+        "description": "A send of the issue to Jira that recorded no ticket yet.",
+        "properties": {
+          "integrationId": {
+            "description": "The Jira integration the send went through.",
+            "type": "string"
+          },
+          "siteOrigin": {
+            "description": "The Jira site the send went to, as an https origin such as `https://acme.atlassian.net`.",
+            "type": "string"
+          },
+          "startedAt": {
+            "description": "When the latest send, or check of Jira, started: after a check that stopped mid-way, when the check started.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "startedBy": {
+            "description": "The person who started the latest send, or check of Jira: after a check that stopped mid-way, the checker.",
+            "type": "string"
+          },
+          "state": {
+            "description": "`SENDING` while a send, or a check of Jira, is under way. `UNCONFIRMED` when Jira didn\u0027t confirm whether it created the ticket: check Jira again, or send again. One still `SENDING` 5 minutes after it started reads `UNCONFIRMED`.",
+            "enum": [
+              "SENDING",
+              "UNCONFIRMED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "integrationId",
+          "siteOrigin",
+          "startedAt",
+          "startedBy",
+          "state"
+        ],
+        "type": "object"
+      },
       "IssueTitle": {
         "description": "One issue\u0027s number and title, as a titles read answers each id it was sent. An issue the reader can\u0027t see, or one that doesn\u0027t exist, comes back as `{hidden: true}` alone, so the answer names nothing about it.",
         "properties": {
@@ -9930,6 +10482,18 @@
             "default": [],
             "items": {
               "$ref": "#/components/schemas/LogEvent"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ItemsCollectionNotificationTarget": {
+        "properties": {
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NotificationTarget"
             },
             "type": "array"
           }
@@ -10282,6 +10846,28 @@
           "type": "jira-mcp"
         }
       },
+      "JiraProject": {
+        "properties": {
+          "issueTypes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "issueTypes",
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
       "JobAction": {
         "description": "Base class of all Job Actions",
         "discriminator": {
@@ -10518,35 +11104,6 @@
         ]
       },
       "JsonNode": {
-        "description": "A partial templateInputs object to deep-merge into the pipeline\u0027s current inputs. Objects merge recursively, and an array of named objects (like input.parsers) merges by entry name, so entries you omit are kept. Scalars and arrays of non-objects replace whole.",
-        "type": "object"
-      },
-      "Key": {
-        "description": "A tag key with its value count and its values on the most series.",
-        "properties": {
-          "key": {
-            "description": "The key, exactly as stored.",
-            "type": "string"
-          },
-          "series": {
-            "description": "About how many series carry the key.",
-            "format": "int64",
-            "type": "integer"
-          },
-          "topValues": {
-            "default": [],
-            "description": "The key\u0027s values on the most series, most first.",
-            "items": {
-              "$ref": "#/components/schemas/Count"
-            },
-            "type": "array"
-          },
-          "values": {
-            "description": "About how many values the key takes; at least the values listed.",
-            "format": "int64",
-            "type": "integer"
-          }
-        },
         "type": "object"
       },
       "KeyMapPostRequest": {
@@ -10644,6 +11201,32 @@
             "description": "The key\u0027s name in the map",
             "example": "prod-lambda",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "LastDelivery": {
+        "description": "How the target\u0027s latest delivery attempt went.",
+        "properties": {
+          "at": {
+            "description": "When the latest attempt was made.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "outcome": {
+            "description": "How the target\u0027s latest attempt ended: delivered; retry (it failed and a retry was requested); given_up (it failed and no more attempts are planned); dropped (nothing was sent because a limit was reached). A test of the saved target counts. No outcome means no attempt is on record.",
+            "enum": [
+              "delivered",
+              "retry",
+              "given_up",
+              "dropped"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "description": "The receiver\u0027s status at the latest attempt, when it gave one.",
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -13189,11 +13772,11 @@
         "type": "object"
       },
       "MetricAggregation": {
-        "description": "One aggregation declaration inside an anomaly rule.",
+        "description": "One input of an anomaly rule: a metric, aggregated over a window.",
         "properties": {
           "aggregations": {
             "default": [],
-            "description": "Aggregations to emit. Null \u003d dimension view.",
+            "description": "The functions to apply, such as AVG or PERCENTILE.",
             "items": {
               "$ref": "#/components/schemas/AggregationDecl"
             },
@@ -13204,25 +13787,22 @@
           },
           "groupBy": {
             "default": [],
-            "description": "Group-by tokens: \u0027object\u0027, \u0027cohort\u0027, \u0027series\u0027, or a tag key, read from a series\u0027 merged attributes. Those three names are the tokens, never tags, and a key can\u0027t share a name with one of the aggregation\u0027s columns (its as, or val). Empty list \u003d global aggregation.",
-            "example": [
-              "object",
-              "cohort"
-            ],
+            "description": "[] aggregates per the rule\u0027s key. A subset of the rule\u0027s per.tags aggregates over that group instead, so the condition can compare a key with its group; every group input of a rule uses the same subset.",
+            "example": [],
             "items": {
-              "description": "Group-by tokens: \u0027object\u0027, \u0027cohort\u0027, \u0027series\u0027, or a tag key, read from a series\u0027 merged attributes. Those three names are the tokens, never tags, and a key can\u0027t share a name with one of the aggregation\u0027s columns (its as, or val). Empty list \u003d global aggregation.",
-              "example": "[\"object\",\"cohort\"]",
+              "description": "[] aggregates per the rule\u0027s key. A subset of the rule\u0027s per.tags aggregates over that group instead, so the condition can compare a key with its group; every group input of a rule uses the same subset.",
+              "example": "[]",
               "type": "string"
             },
             "type": "array"
           },
           "source": {
-            "description": "Exact metric name or nested-aggregation alias. Mutually exclusive with filters.metricName. Null for dimension views (when filters is also unset).",
+            "description": "The metric\u0027s exact name. Use it or filters.metricName, not both.",
             "type": "string"
           },
           "window": {
-            "description": "Aggregation window. Defaults to timeGranularity.duration.",
-            "example": "PT20.345S",
+            "description": "The time each value covers, such as PT5M: a multiple of the pipeline\u0027s rollup. Absent, the smallest multiple that is a minute or more.",
+            "example": "PT5M",
             "format": "ISO-8601",
             "type": "string"
           }
@@ -13318,35 +13898,9 @@
         ],
         "type": "object"
       },
-      "MetricKeysResponse": {
-        "description": "The named metrics\u0027 tag keys in a metrics dataset, for autofill.",
-        "properties": {
-          "day": {
-            "description": "The UTC day the keys are from; absent when the dataset has no suggestions yet.",
-            "format": "date",
-            "type": "string"
-          },
-          "metricKeys": {
-            "additionalProperties": {
-              "description": "Each named metric\u0027s tag keys, most series first.",
-              "items": {
-                "$ref": "#/components/schemas/Count"
-              },
-              "type": "array"
-            },
-            "default": {},
-            "description": "Each named metric\u0027s tag keys, most series first.",
-            "type": "object"
-          }
-        },
-        "type": "object"
-      },
       "MetricNameFilter": {
         "description": "Filter on metric names: globs, or RE2 regexes after r/ that match the whole name.",
         "properties": {
-          "empty": {
-            "type": "boolean"
-          },
           "excludes": {
             "default": [],
             "description": "Patterns to exclude, globs or r/ regexes. Precedence over includes.",
@@ -13369,23 +13923,23 @@
         "type": "object"
       },
       "MetricReducer": {
-        "description": "Reduces metric volume by aggregating per-object time series into per-cohort summaries while preserving the original signal when anomaly rules fire. Series that don\u0027t belong to a monitored object flow through unchanged; series matching a drop rule never go out. Anomaly rules read every series they match, dropped ones included.",
+        "description": "Reduces metric volume by rolling up series, while anomaly rules read every series. A series no rule matches is sent unchanged, and one a drop rule matches isn\u0027t sent.",
         "properties": {
           "anomalies": {
             "default": [],
-            "description": "Anomaly rules.",
+            "description": "The pipeline\u0027s anomaly rules.",
             "items": {
               "$ref": "#/components/schemas/AnomalyConfig"
             },
             "type": "array"
           },
-          "anomalyActions": {
-            "$ref": "#/components/schemas/AnomalyActions"
-          },
           "cohortOutputs": {
             "default": true,
-            "description": "Whether the reducer sends its cohort (group-by) outputs. Off, the series a group-by rule would aggregate are dropped instead; anomaly rules still read them, and an anomalous object\u0027s go out raw.",
+            "description": "Whether the reducer sends its group-by rollups. Off, the series a group-by rule would roll up aren\u0027t sent; anomaly rules still read them.",
             "type": "boolean"
+          },
+          "deaggregation": {
+            "$ref": "#/components/schemas/Deaggregation"
           },
           "dropRules": {
             "default": [],
@@ -13397,7 +13951,7 @@
           },
           "emitInterval": {
             "default": "PT20S",
-            "description": "Sets how long the reducer keeps an idle key\u0027s cohort state: four times this, or the time granularity plus this when that\u0027s longer. It doesn\u0027t change when rules emit.",
+            "description": "Set by Grepr; leave it unset.",
             "example": "PT20.345S",
             "format": "ISO-8601",
             "type": "string"
@@ -13406,15 +13960,15 @@
             "$ref": "#/components/schemas/GroupByConfig"
           },
           "lateDataMinWait": {
-            "default": "PT30S",
-            "description": "Minimum time to keep aggregation state in memory for fast updates due to late data.",
+            "default": "PT1M",
+            "description": "Set by Grepr; leave it unset.",
             "example": "PT20.345S",
             "format": "ISO-8601",
             "type": "string"
           },
           "lateDataNumWindows": {
             "default": 4,
-            "description": "Number of aggregation windows to keep in memory in case of late data.",
+            "description": "Set by Grepr; leave it unset.",
             "example": 4,
             "format": "int32",
             "type": "integer"
@@ -13428,7 +13982,7 @@
             "$ref": "#/components/schemas/ObjectsConfig"
           },
           "recomputeHorizon": {
-            "description": "How far back a window that a very late point lands in is marked in the data lake for a recompute, by processing time: the longest of the pipeline\u0027s sinks\u0027 horizons, at most a day. Unset, nothing is marked and such points stay in the lake only.",
+            "description": "Set by Grepr; leave it unset.",
             "example": "PT20.345S",
             "format": "ISO-8601",
             "type": "string"
@@ -13443,7 +13997,7 @@
           },
           "softLateDeadline": {
             "default": "PT15S",
-            "description": "How long to wait for late points before a window\u0027s first send.",
+            "description": "How long the reducer waits for late points before it first sends a window. Set by Grepr; leave it unset.",
             "example": "PT20.345S",
             "format": "ISO-8601",
             "type": "string"
@@ -13498,33 +14052,6 @@
           "pattern",
           "replacement"
         ],
-        "type": "object"
-      },
-      "MetricSuggestionsResponse": {
-        "description": "A metrics dataset\u0027s metric names, tag keys and values, for autofill.",
-        "properties": {
-          "day": {
-            "description": "The UTC day the suggestions are from; absent when the dataset has none yet.",
-            "format": "date",
-            "type": "string"
-          },
-          "keys": {
-            "default": [],
-            "description": "The dataset\u0027s tag keys, most series first.",
-            "items": {
-              "$ref": "#/components/schemas/Key"
-            },
-            "type": "array"
-          },
-          "names": {
-            "default": [],
-            "description": "The metric names, most series first.",
-            "items": {
-              "$ref": "#/components/schemas/Count"
-            },
-            "type": "array"
-          }
-        },
         "type": "object"
       },
       "MetricsBackfillSource": {
@@ -13629,16 +14156,16 @@
           },
           "recomputeMarkers": {
             "default": false,
-            "description": "Also write the recompute markers of very late windows, from a markers input. A metrics reducer pipeline with recompute on turns it on.",
+            "description": "Set by Grepr; leave it unset.",
             "type": "boolean"
           },
           "sketchMaxCentroids": {
-            "description": "The most centroids each distribution point\u0027s t-digest keeps: absent or 0 keeps one for each bin of the sketch; otherwise any integer from 32 to 4096. Fewer centroids take fewer bytes and make percentiles less precise. A change applies to the points written after it, within 30 seconds, without a restart.",
+            "description": "How much detail the lake keeps of each distribution: 32 to 4096; more keeps more detail and takes more space. Absent or 0, the default. A change applies to points written after it.",
             "format": "int32",
             "type": "integer"
           },
           "sketchMode": {
-            "description": "What the lake\u0027s points table keeps of each distribution point besides its count, sum, average, min and max: SUMMARY keeps nothing more; PERCENTILES keeps its p50, p90, p95 and p99, in the columns sketch_p50 to sketch_p99; T_DIGEST keeps its sketch as a t-digest, capped by sketchMaxCentroids. Absent means T_DIGEST, what a lake kept before the setting. A change applies to the points written after it, within 30 seconds, without a restart; points already written keep their own.",
+            "description": "What the lake keeps of each distribution point besides its count, sum, average, min and max: SUMMARY (nothing more), PERCENTILES (p50, p90, p95 and p99) or T_DIGEST (the whole distribution). Absent, T_DIGEST. A change applies to points written after it.",
             "enum": [
               "SUMMARY",
               "PERCENTILES",
@@ -13648,7 +14175,7 @@
           },
           "sketchOverrides": {
             "default": [],
-            "description": "How the lake stores the distribution points of chosen metrics, in place of sketchMode and sketchMaxCentroids. A point takes the first override its metric\u0027s name matches; one that matches none takes the lake\u0027s own. At most 100. A change applies to the points written after it, within 30 seconds, without a restart.",
+            "description": "Distribution storage for chosen metrics, in place of sketchMode and sketchMaxCentroids: a point takes the first override its metric name matches. At most 100.",
             "items": {
               "$ref": "#/components/schemas/SketchOverride"
             },
@@ -13687,80 +14214,74 @@
         "type": "string"
       },
       "MetricsReducerTemplateInput": {
-        "description": "Schema for the metrics reducer job graph.",
+        "description": "The settings of a metrics pipeline: where its metrics come from and go, how it rolls them up, and its anomaly rules.",
         "properties": {
           "anomalies": {
-            "description": "The reducer\u0027s anomaly rules, as given.",
+            "description": "The pipeline\u0027s anomaly rules. Each watches some metrics per key, such as per host, and acts while a condition holds.",
             "items": {
               "$ref": "#/components/schemas/AnomalyConfig"
             },
             "type": "array"
           },
-          "anomalyActions": {
-            "$ref": "#/components/schemas/AnomalyActions"
-          },
           "cohortOutputs": {
-            "description": "Whether the reducer sends its cohort (group-by) outputs. Off, the series a group-by rule would aggregate are dropped; anomaly rules still read them, and an anomalous object\u0027s go out raw. Absent, on.",
+            "description": "Whether the pipeline sends its group-by rollups. Off, the series a group-by rule would roll up aren\u0027t sent; anomaly rules still read them. Absent, on.",
             "type": "boolean"
           },
           "datasetId": {
-            "description": "The dataset whose metrics lake keeps every raw point at full granularity, besides the sinks. Absent, the pipeline keeps no lake.",
+            "description": "The dataset whose data lake keeps every raw point. Backfills and Test on history read it. Absent, the pipeline keeps no lake.",
             "pattern": "^[0-9a-z]{1,13}$",
             "type": "string"
           },
+          "deaggregation": {
+            "$ref": "#/components/schemas/Deaggregation"
+          },
           "dropRules": {
-            "description": "The reducer\u0027s drop rules, as given.",
+            "description": "Rules for series not to send. Anomaly rules still read them.",
             "items": {
               "$ref": "#/components/schemas/DropRule"
             },
             "type": "array"
           },
           "granularity": {
-            "description": "The time-aggregation window of every rule. Absent, the reducer\u0027s default applies.",
+            "description": "How often points are rolled up, such as PT20S. Absent, the default applies.",
             "example": "PT20.345S",
             "format": "ISO-8601",
             "type": "string"
           },
-          "graphOverrides": {
-            "$ref": "#/components/schemas/MetricsTemplateGraphOverrides"
-          },
           "groupByKeys": {
-            "description": "The tag keys the reducer\u0027s rules group by, such as env or service, each matched as written: a series\u0027 own tag over its host\u0027s, and resource.type is a tag of that name. The source makes each key identifying, so the two can\u0027t disagree. Exact keys, no globs or colons. Absent means [\"env\"]; empty means none. An object key (objectKeys) can\u0027t be one: the reducer refuses it. Another key with one value per object, such as an IP or a node name, makes every group one object. The reducer\u0027s groupBy.keys, as its refusals name it.",
+            "description": "The tag keys group-by rules roll up by, such as env or service, as exact keys. Absent means [\"env\"]; empty means none. An object key can\u0027t be one.",
             "example": [
               "env",
               "service"
             ],
             "items": {
-              "description": "The tag keys the reducer\u0027s rules group by, such as env or service, each matched as written: a series\u0027 own tag over its host\u0027s, and resource.type is a tag of that name. The source makes each key identifying, so the two can\u0027t disagree. Exact keys, no globs or colons. Absent means [\"env\"]; empty means none. An object key (objectKeys) can\u0027t be one: the reducer refuses it. Another key with one value per object, such as an IP or a node name, makes every group one object. The reducer\u0027s groupBy.keys, as its refusals name it.",
+              "description": "The tag keys group-by rules roll up by, such as env or service, as exact keys. Absent means [\"env\"]; empty means none. An object key can\u0027t be one.",
               "example": "[\"env\",\"service\"]",
               "type": "string"
             },
             "type": "array"
           },
-          "lateMetrics": {
-            "$ref": "#/components/schemas/MetricsTemplateLateMetrics"
-          },
           "objectKeys": {
-            "description": "The tag keys that identify one object, such as host or container_id, each matched as written, a series\u0027 own tag over its host\u0027s. Objects live within the Group By groups: a rule that aggregates across objects combines a group\u0027s objects. The source makes each key identifying. Exact keys, no globs or colons, and none of the groupByKeys. A series missing one of them isn\u0027t an object: a time rollup still rolls it up as itself, and a rule that aggregates across objects takes only series carrying all of them. Absent means [\"host\"]. The reducer\u0027s objects.identifyingAttributes, as its refusals name it.",
+            "description": "The tag keys that identify one object, such as host or container_id, as exact keys. A rule that aggregates across objects combines a group\u0027s objects. Absent means [\"host\"].",
             "example": [
               "container_id"
             ],
             "items": {
-              "description": "The tag keys that identify one object, such as host or container_id, each matched as written, a series\u0027 own tag over its host\u0027s. Objects live within the Group By groups: a rule that aggregates across objects combines a group\u0027s objects. The source makes each key identifying. Exact keys, no globs or colons, and none of the groupByKeys. A series missing one of them isn\u0027t an object: a time rollup still rolls it up as itself, and a rule that aggregates across objects takes only series carrying all of them. Absent means [\"host\"]. The reducer\u0027s objects.identifyingAttributes, as its refusals name it.",
+              "description": "The tag keys that identify one object, such as host or container_id, as exact keys. A rule that aggregates across objects combines a group\u0027s objects. Absent means [\"host\"].",
               "example": "[\"container_id\"]",
               "type": "string"
             },
             "type": "array"
           },
           "rules": {
-            "description": "The reducer\u0027s rules, as it takes them, in order: a series takes the first rule its selectors match, and a series no rule matches passes through unreduced. A time-rollup rule keeps each series\u0027 own identity. Each rule selects something (a metric name pattern, * for every metric, an exclusion or a tag), and a rollup\u0027s functions are a rule\u0027s (MetricsRuleFunction). Absent, the reducer only drops and passes series through. The refusals name them rules[0], [1] and so on, in this order, or rules[\u003cname\u003e].",
+            "description": "The pipeline\u0027s rollup rules, in order: a series takes the first rule that matches it, and a series no rule matches is sent unchanged.",
             "items": {
               "$ref": "#/components/schemas/ProcessingRule"
             },
             "type": "array"
           },
           "sinks": {
-            "description": "Where the reducer\u0027s outputs go: at least one sink.",
+            "description": "Where the pipeline sends its metrics: at least one destination.",
             "items": {
               "$ref": "#/components/schemas/MetricsTemplateSink"
             },
@@ -13769,12 +14290,12 @@
             "type": "array"
           },
           "sketchMaxCentroids": {
-            "description": "The most centroids each of the lake\u0027s t-digests keeps: absent or 0 keeps one for each bin of the sketch; otherwise any integer from 32 to 4096. With datasetId. Changes without a restart.",
+            "description": "How much detail the lake keeps of each distribution: 32 to 4096; more keeps more detail and takes more space. Absent or 0, the default. Needs datasetId.",
             "format": "int32",
             "type": "integer"
           },
           "sketchMode": {
-            "description": "What the lake keeps of each distribution point besides its count, sum, average, min and max: SUMMARY, PERCENTILES (its p50, p90, p95 and p99) or T_DIGEST. With datasetId. Absent, the lake keeps t-digests. Changes without a restart.",
+            "description": "What the lake keeps of each distribution point besides its count, sum, average, min and max: SUMMARY (nothing more), PERCENTILES (p50, p90, p95 and p99) or T_DIGEST (the whole distribution, so any percentile can be read later). Absent, T_DIGEST. Needs datasetId.",
             "enum": [
               "SUMMARY",
               "PERCENTILES",
@@ -13783,7 +14304,7 @@
             "type": "string"
           },
           "sketchOverrides": {
-            "description": "How the lake stores the distribution points of chosen metrics, in place of sketchMode and sketchMaxCentroids: a point takes the first override its metric\u0027s name matches, and one that matches none takes the lake\u0027s own. At most 100. With datasetId. Absent means none. Changes without a restart.",
+            "description": "Distribution storage for chosen metrics, in place of sketchMode and sketchMaxCentroids: a point takes the first override its metric name matches. At most 100. Needs datasetId.",
             "items": {
               "$ref": "#/components/schemas/SketchOverride"
             },
@@ -13798,7 +14319,7 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/MetricsOverrideFunction"
             },
-            "description": "Per-metric-name aggregations across objects: one of MetricsOverrideFunction in place of the metric type\u0027s default for combining a group\u0027s objects. A rule that aggregates across objects uses it where its aggregation is DEFAULT, and a function it names takes precedence. Exact metric names. Absent, every metric keeps its default. The reducer\u0027s spaceAggOverrides, as its refusals name it.",
+            "description": "Per-metric functions for combining a group\u0027s objects, in place of the metric type\u0027s default, by exact metric name.",
             "example": {
               "system.mem.used": "SUM"
             },
@@ -13808,7 +14329,7 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/MetricsOverrideFunction"
             },
-            "description": "Per-metric-name aggregations over time: one of MetricsOverrideFunction in place of the metric type\u0027s default aggregation within a window. A time-only rule uses it where its aggregation is DEFAULT, and a function it names takes precedence. An rule that aggregates across objects always aggregates each object over time with it first. Exact metric names. Absent, every metric keeps its default. The reducer\u0027s timeGranularity.aggFnOverrides, as its refusals name it.",
+            "description": "Per-metric functions for rolling up over time, in place of the metric type\u0027s default, by exact metric name.",
             "example": {
               "system.cpu.utilization": "LATEST"
             },
@@ -13819,11 +14340,14 @@
           "sinks",
           "source"
         ],
-        "title": "Inputs Schema",
-        "type": "object"
+        "title": "Metrics pipeline settings",
+        "type": "object",
+        "x-tags": [
+          "Templates"
+        ]
       },
       "MetricsRuleFunction": {
-        "description": "A function an aggregation takes. DEFAULT is each metric\u0027s own function: its per-metric setting, else its type\u0027s default. PERCENTILE takes a rank, then optionally a relative accuracy and a maximum bin count.",
+        "description": "A function an aggregation takes. DEFAULT is each metric\u0027s own function: its per-metric setting, else its type\u0027s default. PERCENTILE takes a rank, such as 0.95.",
         "enum": [
           "DEFAULT",
           "SUM",
@@ -13834,88 +14358,6 @@
           "PERCENTILE"
         ],
         "type": "string"
-      },
-      "MetricsTemplateGraphEdgeOverrides": {
-        "description": "Edges to remove, then edges to add, each as from[:port] -\u003e to[:port].",
-        "properties": {
-          "add": {
-            "description": "Edges to add, after the removals.",
-            "example": [
-              "metric_reducer_0ddagents0001 -\u003e stub_sink"
-            ],
-            "items": {
-              "description": "Edges to add, after the removals.",
-              "example": "[\"metric_reducer_0ddagents0001 -\u003e stub_sink\"]",
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "remove": {
-            "description": "Edges to remove, each one the graph has; ports default to output and input, and spacing doesn\u0027t matter.",
-            "example": [
-              "metric_reducer_0ddagents0001 -\u003e metrics_sink_0ddagents0001"
-            ],
-            "items": {
-              "description": "Edges to remove, each one the graph has; ports default to output and input, and spacing doesn\u0027t matter.",
-              "example": "[\"metric_reducer_0ddagents0001 -\u003e metrics_sink_0ddagents0001\"]",
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "MetricsTemplateGraphOverrides": {
-        "description": "A patch on the job graph the template builds, applied after it\u0027s built. Vertex removals run first, then vertex patches and additions, then edge removals, then edge additions. No value anywhere in it may be null: a stored job drops nulls.",
-        "properties": {
-          "edges": {
-            "$ref": "#/components/schemas/MetricsTemplateGraphEdgeOverrides"
-          },
-          "removeVertices": {
-            "description": "Operations to remove by name, with every edge to or from them.",
-            "items": {
-              "description": "Operations to remove by name, with every edge to or from them.",
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "vertices": {
-            "additionalProperties": {
-              "description": "Operations by name: the template\u0027s own names, without the template operation\u0027s prefix. A name the graph has takes the object as a JSON merge patch: an object merges into the operation\u0027s at each level, and any other value replaces the field. A patch may not set name. A name the graph doesn\u0027t have adds the object, which needs a type, as a new operation of that name.",
-              "example": {
-                "metrics_sink_0ddagents0001": {
-                  "hostMetadata": false
-                }
-              },
-              "type": "object"
-            },
-            "description": "Operations by name: the template\u0027s own names, without the template operation\u0027s prefix. A name the graph has takes the object as a JSON merge patch: an object merges into the operation\u0027s at each level, and any other value replaces the field. A patch may not set name. A name the graph doesn\u0027t have adds the object, which needs a type, as a new operation of that name.",
-            "example": {
-              "metrics_sink_0ddagents0001": {
-                "hostMetadata": false
-              }
-            },
-            "type": "object"
-          }
-        },
-        "type": "object"
-      },
-      "MetricsTemplateLateMetrics": {
-        "description": "How the pipeline treats late points.",
-        "properties": {
-          "recompute": {
-            "description": "Recompute a time rollup from the pipeline\u0027s dataset and send it again when a point for it arrives after its late acceptance window: the reducer marks such time rollups in the data lake. Off, or without a dataset, such points stay in the lake only. Absent, on.",
-            "example": true,
-            "type": "boolean"
-          },
-          "softLateDeadline": {
-            "description": "How long after a time rollup ends the reducer first sends it, and how often it re-sends a time rollup that a late point changed: the source\u0027s wait for late points and the reducer\u0027s softLateDeadline, both. It must be positive and under the reducer\u0027s lateDataMinWait, which the template sets to 30 s. Absent, 15 s; shorter sends time rollups sooner, and more often.",
-            "example": "PT20.345S",
-            "format": "ISO-8601",
-            "type": "string"
-          }
-        },
-        "type": "object"
       },
       "MetricsTemplateSink": {
         "description": "A destination for the reducer\u0027s outputs: an integration.",
@@ -13931,7 +14373,7 @@
             "type": "string"
           },
           "maxLateData": {
-            "description": "How late a point the sink still sends, by when the point goes out; an older one is skipped. Each sink type has its default and least: a Datadog sink\u0027s is 55 minutes, since Datadog drops points over an hour old; set it longer when the metrics have Datadog\u0027s historical ingestion. The reducer recomputes a very late window within the longest sink\u0027s, less 5 minutes, up to a day.",
+            "description": "How late a point this destination still gets; older points are skipped. Datadog\u0027s default is 55 minutes, since Datadog drops points over an hour old; set it longer if your metrics use Datadog\u0027s historical ingestion.",
             "example": "PT20.345S",
             "format": "ISO-8601",
             "type": "string"
@@ -13950,13 +14392,13 @@
             "$ref": "#/components/schemas/DatadogTemplateSourceSettings"
           },
           "identifyingKeys": {
-            "description": "Attribute keys that identify a series where they\u0027d otherwise describe it: exact keys or globs with *, without a level. The template adds each group-by key\u0027s attribute. Absent, the source\u0027s own default applies, such as env for datadog; a list replaces it, and [] means only the group-by keys.",
+            "description": "Tag keys whose values tell series apart, as exact keys or globs with *. Tags sent on a series itself tell it apart unless nonIdentifyingKeys names them, so this list matters for host tags, which otherwise only describe a series. The group-by and object keys (host by default) are always added. Absent, the source\u0027s default, such as env for Datadog; [] means only the group-by and object keys.",
             "example": [
               "env",
               "kube_cluster_name"
             ],
             "items": {
-              "description": "Attribute keys that identify a series where they\u0027d otherwise describe it: exact keys or globs with *, without a level. The template adds each group-by key\u0027s attribute. Absent, the source\u0027s own default applies, such as env for datadog; a list replaces it, and [] means only the group-by keys.",
+              "description": "Tag keys whose values tell series apart, as exact keys or globs with *. Tags sent on a series itself tell it apart unless nonIdentifyingKeys names them, so this list matters for host tags, which otherwise only describe a series. The group-by and object keys (host by default) are always added. Absent, the source\u0027s default, such as env for Datadog; [] means only the group-by and object keys.",
               "example": "[\"env\",\"kube_cluster_name\"]",
               "type": "string"
             },
@@ -13973,9 +14415,9 @@
             "type": "string"
           },
           "nonIdentifyingKeys": {
-            "description": "Attribute keys that describe a series without identifying it: exact keys or globs with *, without a level. An identifying key, a group-by key\u0027s included, stays identifying even when it matches one.",
+            "description": "Tag keys that describe a series without telling it apart, so a change in their value doesn\u0027t start a new series. Exact keys or globs with *. An identifying key, group-by and object keys included, stays identifying even when it matches one.",
             "items": {
-              "description": "Attribute keys that describe a series without identifying it: exact keys or globs with *, without a level. An identifying key, a group-by key\u0027s included, stays identifying even when it matches one.",
+              "description": "Tag keys that describe a series without telling it apart, so a change in their value doesn\u0027t start a new series. Exact keys or globs with *. An identifying key, group-by and object keys included, stays identifying even when it matches one.",
               "type": "string"
             },
             "type": "array"
@@ -14305,6 +14747,150 @@
         ],
         "type": "object"
       },
+      "NotificationTarget": {
+        "properties": {
+          "createdAt": {
+            "description": "When the target was created.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "emails": {
+            "description": "An email target\u0027s addresses.",
+            "items": {
+              "description": "An email target\u0027s addresses.",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "headers": {
+            "additionalProperties": {
+              "description": "A webhook target\u0027s header names, each with a masked value.",
+              "type": "string"
+            },
+            "description": "A webhook target\u0027s header names, each with a masked value.",
+            "type": "object"
+          },
+          "id": {
+            "description": "The target\u0027s id, which a rule\u0027s hook action names.",
+            "type": "string"
+          },
+          "lastDelivery": {
+            "$ref": "#/components/schemas/LastDelivery"
+          },
+          "name": {
+            "description": "The target\u0027s name.",
+            "type": "string"
+          },
+          "problem": {
+            "description": "Set when the target\u0027s stored URL and secrets can\u0027t be read: re-save it with its URL and every secret to repair it.",
+            "type": "string"
+          },
+          "routingKey": {
+            "description": "A PagerDuty target\u0027s routing key, masked.",
+            "type": "string"
+          },
+          "type": {
+            "description": "What the target sends its events to, and in what form.",
+            "enum": [
+              "WEBHOOK",
+              "SLACK",
+              "PAGERDUTY",
+              "EMAIL"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "When the target was last changed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "url": {
+            "description": "A webhook, Slack or PagerDuty target\u0027s URL with its path and query hidden: the origin and a slash.",
+            "type": "string"
+          },
+          "usedBy": {
+            "description": "The pipelines whose saved rules send to the target; list responses only.",
+            "items": {
+              "$ref": "#/components/schemas/NotificationTargetUse"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "NotificationTargetUse": {
+        "description": "The pipelines whose saved rules send to the target; list responses only.",
+        "properties": {
+          "pipelineId": {
+            "description": "The pipeline\u0027s id.",
+            "type": "string"
+          },
+          "pipelineName": {
+            "description": "The pipeline\u0027s name.",
+            "type": "string"
+          },
+          "rules": {
+            "description": "The names of the pipeline\u0027s rules that send to the target; empty when the pipeline names the target outside a rule the server could name.",
+            "items": {
+              "description": "The names of the pipeline\u0027s rules that send to the target; empty when the pipeline names the target outside a rule the server could name.",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "NotificationTargetWrite": {
+        "properties": {
+          "emails": {
+            "description": "An email target\u0027s addresses, at most 20. Every recipient sees the others\u0027 addresses.",
+            "items": {
+              "description": "An email target\u0027s addresses, at most 20. Every recipient sees the others\u0027 addresses.",
+              "type": "string"
+            },
+            "maxItems": 20,
+            "minItems": 0,
+            "type": "array"
+          },
+          "headers": {
+            "additionalProperties": {
+              "description": "The headers a webhook target sends, by name; no other type takes headers. A value that is left out or sent masked keeps the stored value; a header left out is removed.",
+              "type": "string"
+            },
+            "description": "The headers a webhook target sends, by name; no other type takes headers. A value that is left out or sent masked keeps the stored value; a header left out is removed.",
+            "type": "object"
+          },
+          "name": {
+            "description": "The target\u0027s name, unique in the organization.",
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string"
+          },
+          "routingKey": {
+            "description": "A PagerDuty target\u0027s integration (routing) key.",
+            "type": "string"
+          },
+          "type": {
+            "description": "What the target sends its events to, and in what form. An update can\u0027t change it: to send another way, create a target of that type and name it in the rule.",
+            "enum": [
+              "WEBHOOK",
+              "SLACK",
+              "PAGERDUTY",
+              "EMAIL"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "description": "The HTTPS URL of a webhook, Slack or PagerDuty target. Stored encrypted and shown as its origin only. A PagerDuty target defaults to the Events API URL. Left out on an update, it keeps the stored URL.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ],
+        "type": "object"
+      },
       "NrqlQueryPredicate": {
         "properties": {
           "query": {
@@ -14332,42 +14918,18 @@
         ],
         "type": "object"
       },
-      "ObjectMetricsPassthrough": {
-        "description": "When an object is anomalous, send its raw datapoints, by default under their own names and in place of its share of the aggregates.",
-        "properties": {
-          "enabled": {
-            "default": true,
-            "description": "Whether anomalous objects are de-aggregated (passed through).",
-            "type": "boolean"
-          },
-          "excludeFromAggregates": {
-            "default": true,
-            "description": "Whether an anomalous object\u0027s raw datapoints replace its share of the rollups and aggregates (true), or go out as a copy beside them (false). Cumulative series stay in their aggregates.",
-            "type": "boolean"
-          },
-          "metricSuffix": {
-            "default": "",
-            "description": "Suffix appended to passthrough emits\u0027 metric names (e.g. \u0027.detail\u0027 makes \u0027cpu.usage\u0027 \u0027cpu.usage.detail\u0027). Empty by default, keeping the original metric name.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "metricSuffix"
-        ],
-        "type": "object"
-      },
       "ObjectsConfig": {
         "description": "Object-identity configuration.",
         "properties": {
           "identifyingAttributes": {
             "default": [],
-            "description": "Tag keys that identify an object, such as host. Each reads a series\u0027 merged attributes: its own tags, then its scope\u0027s, then its resource\u0027s, a tag the source identifies by winning over one it only describes by. A rule that aggregates across objects writes each where the series had it with the cohort\u0027s id, such as cohort_service-api_\u003chash\u003e (see groupBy.keys).",
+            "description": "Tag keys that identify an object, such as container_id.",
             "example": [
-              "host"
+              "container_id"
             ],
             "items": {
-              "description": "Tag keys that identify an object, such as host. Each reads a series\u0027 merged attributes: its own tags, then its scope\u0027s, then its resource\u0027s, a tag the source identifies by winning over one it only describes by. A rule that aggregates across objects writes each where the series had it with the cohort\u0027s id, such as cohort_service-api_\u003chash\u003e (see groupBy.keys).",
-              "example": "[\"host\"]",
+              "description": "Tag keys that identify an object, such as container_id.",
+              "example": "[\"container_id\"]",
               "maxLength": 186,
               "minLength": 0,
               "type": "string"
@@ -15340,7 +15902,7 @@
         "description": "User-chosen partition fields applied in order.",
         "properties": {
           "buckets": {
-            "description": "Number of buckets to hash this column into. For metrics_points and metrics_series, use about 64 for each 5M points/s of the dataset\u0027s peak load, rounded up to a power of two, at most 256; the default, 4, fits up to about 300k points/s. A metrics table\u0027s count can\u0027t change while any pipeline uses the dataset, stopped or failed ones included, so set it before the first pipeline.",
+            "description": "Number of buckets to hash this column into. For metrics_points and metrics_series, use about 64 for each 5M points/s of the dataset\u0027s peak load, rounded up to a power of two, at most 256. A new dataset\u0027s default is 32 for metrics_points (the rule\u0027s count for about 2.5M points/s; a read by exact metric name can prune to one bucket of each hour, which holds about one Nth of an evenly spread hour, so more buckets read less, by an amount that depends on the mix of metrics) and 4 for metrics_series (the rule\u0027s count for about 300k points/s); a table that exists keeps its count, unless its config is reset (a PUT with no fields, or a DELETE), which applies the current default. A metrics table\u0027s count can\u0027t change while any pipeline uses the dataset, stopped or failed ones included, so set it before the first pipeline.",
             "format": "int32",
             "maximum": 256,
             "minimum": 2,
@@ -15999,6 +16561,144 @@
         ],
         "type": "object"
       },
+      "PoolCommitment": {
+        "description": "One committed usage pool, in dollars.",
+        "properties": {
+          "brickId": {
+            "description": "SalesBricks brick id of the pool.",
+            "type": "string"
+          },
+          "committed": {
+            "description": "Dollars committed to the pool (per month when the commitment resets).",
+            "type": "number"
+          },
+          "poolName": {
+            "description": "Pool name (e.g. \"Grepr Data Credit\").",
+            "type": "string"
+          },
+          "remaining": {
+            "description": "Dollars left as of the end of the reporting period. Negative when the pool is overdrawn; the magnitude is then the overage.",
+            "type": "number"
+          },
+          "remainingPercent": {
+            "description": "Whole percent of the commitment that the remaining amount is, rounded half up; negative when overdrawn. Null when nothing was committed.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "usedCumulative": {
+            "description": "Dollars used since the contract started (this period alone when the commitment resets each period).",
+            "type": "number"
+          },
+          "usedThisPeriod": {
+            "description": "Dollars used during the reporting period.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "brickId",
+          "committed",
+          "poolName",
+          "remaining",
+          "usedCumulative",
+          "usedThisPeriod"
+        ],
+        "type": "object"
+      },
+      "PoolUsage": {
+        "description": "One usage pool on the subscription and the products that draw from it.",
+        "properties": {
+          "brickId": {
+            "description": "SalesBricks brick id of the pool.",
+            "type": "string"
+          },
+          "committedCredits": {
+            "description": "Credits committed (prepaid) for the pool.",
+            "type": "number"
+          },
+          "creditValueDollars": {
+            "description": "Dollar value of one credit in this pool.",
+            "type": "number"
+          },
+          "poolName": {
+            "description": "Pool name (e.g. \"Grepr Data Credit\").",
+            "type": "string"
+          },
+          "products": {
+            "default": [],
+            "description": "The products that draw from the pool, one row each, ordered by name. Shown beside the pool\u0027s totals; the rows are not forced to add up to them.",
+            "items": {
+              "$ref": "#/components/schemas/PooledProductUsage"
+            },
+            "type": "array"
+          },
+          "remainingCredits": {
+            "description": "Credits left in the pool as of the end of the reporting period. Negative when the pool is overdrawn; the magnitude is then the overage.",
+            "type": "number"
+          },
+          "usedCreditsCumulative": {
+            "description": "Credits used cumulatively since the contract started.",
+            "type": "number"
+          },
+          "usedCreditsThisPeriod": {
+            "description": "Credits used during the reporting period.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "brickId",
+          "committedCredits",
+          "creditValueDollars",
+          "poolName",
+          "products",
+          "remainingCredits",
+          "usedCreditsCumulative",
+          "usedCreditsThisPeriod"
+        ],
+        "type": "object"
+      },
+      "PooledProductUsage": {
+        "description": "One product that draws credits from a usage pool.",
+        "properties": {
+          "brickId": {
+            "description": "SalesBricks brick id of the product.",
+            "type": "string"
+          },
+          "creditsCumulative": {
+            "description": "Credits drawn cumulatively since the contract started: cumulative units x credits/unit.",
+            "type": "number"
+          },
+          "creditsPerUnit": {
+            "description": "Credits one unit of this product draws from the pool, as listed in the plan catalog.",
+            "type": "number"
+          },
+          "creditsThisPeriod": {
+            "description": "Credits drawn during the reporting period: units this period x credits/unit.",
+            "type": "number"
+          },
+          "productName": {
+            "description": "Product name (e.g. \"Log Data Reduced - GB\").",
+            "type": "string"
+          },
+          "unitsCumulative": {
+            "description": "Units consumed cumulatively since the contract started.",
+            "type": "number"
+          },
+          "unitsThisPeriod": {
+            "description": "Units consumed during the reporting period.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "brickId",
+          "creditsCumulative",
+          "creditsPerUnit",
+          "creditsThisPeriod",
+          "productName",
+          "unitsCumulative",
+          "unitsThisPeriod"
+        ],
+        "type": "object"
+      },
       "PostIssueCommentRequest": {
         "description": "Posts a comment on an issue. Comments are allowed on closed issues too, so a person can leave guidance on an issue they closed as `IGNORED`.",
         "properties": {
@@ -16112,7 +16812,7 @@
         },
         "properties": {
           "name": {
-            "description": "The rule\u0027s identity, unique among the rules: the reducer keys an across-objects rule\u0027s state, and every rule\u0027s matched flag, by it, so an across-objects rule keeps its open windows when rules are added, removed or reordered, and renaming it is removing it and adding another. A time rollup\u0027s windows are kept by its window and functions instead. Letters, digits, _ and -, at most 64.",
+            "description": "The rule\u0027s name, unique among the rules: letters, digits, _ and -, at most 64. Renaming a rule is the same as removing it and adding a new one.",
             "example": "o-k3x9f2qa",
             "pattern": "^[A-Za-z0-9_-]{1,64}$",
             "type": "string"
@@ -18690,7 +19390,7 @@
             "type": "integer"
           },
           "patternId": {
-            "description": "Reads only the logs the reducer assigned to this pattern. The filter applies before the source's sortOrder and limit, so limit counts only the pattern's logs. A limit written in the query itself still applies first.",
+            "description": "Reads only the logs the reducer assigned to this pattern. The filter applies before the source\u0027s sortOrder and limit, so limit counts only the pattern\u0027s logs. A limit written in the query itself still applies first.",
             "example": "\"0SJ2SSZ6NXPYY\"",
             "type": "string"
           },
@@ -18983,6 +19683,244 @@
         "required": [
           "roleIds"
         ],
+        "type": "object"
+      },
+      "RuleAction": {
+        "description": "One thing a rule does when an episode starts.",
+        "discriminator": {
+          "mapping": {
+            "backfillLogs": "#/components/schemas/RuleBackfillLogsAction",
+            "backfillMetrics": "#/components/schemas/RuleBackfillMetricsAction",
+            "deaggregate": "#/components/schemas/RuleDeaggregateAction",
+            "hook": "#/components/schemas/RuleHookAction"
+          },
+          "propertyName": "type"
+        },
+        "properties": {
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object"
+      },
+      "RuleAnomalySummary": {
+        "description": "One rule\u0027s anomalies.",
+        "properties": {
+          "firstKeys": {
+            "description": "The tags of up to two open episodes, newest first. The rest number open minus this list\u0027s size.",
+            "items": {
+              "description": "The tags of up to two open episodes, newest first. The rest number open minus this list\u0027s size.",
+              "items": {
+                "$ref": "#/components/schemas/SubjectTag"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "heldBack": {
+            "description": "Episodes the rule\u0027s hourly notification limit held back, decided in the summary\u0027s range. Nobody is told about them.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "incomplete": {
+            "description": "True when open episodes of the rule, or episodes from the last hour of data, might not be recorded, whatever the summary\u0027s range. False means Grepr found no recent sign of missing episodes, not that the record is complete: the history\u0027s gaps list the earlier times when episodes might be missing.",
+            "type": "boolean"
+          },
+          "notified": {
+            "description": "Episodes selected for notification, decided in the summary\u0027s range. This is not a count of successful deliveries.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "open": {
+            "description": "Episodes of the rule that are open now, whatever the summary\u0027s range.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "rule": {
+            "description": "The rule\u0027s name.",
+            "type": "string"
+          },
+          "started": {
+            "description": "Episodes of the rule that started in the summary\u0027s range, by data time, open or closed.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "firstKeys",
+          "heldBack",
+          "incomplete",
+          "notified",
+          "open",
+          "rule",
+          "started"
+        ],
+        "type": "object"
+      },
+      "RuleBackfillLogsAction": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RuleAction"
+          },
+          {
+            "properties": {
+              "datasetId": {
+                "description": "The logs dataset to read. Required.",
+                "pattern": "[a-z0-9]{1,13}",
+                "type": "string"
+              },
+              "lookback": {
+                "default": "PT45M",
+                "description": "How long before the episode\u0027s start the backfill reads. Default 45 minutes.",
+                "example": "PT45M",
+                "format": "ISO-8601",
+                "type": "string"
+              },
+              "sinks": {
+                "default": [],
+                "description": "The log sinks to send the backfilled logs to. Required.",
+                "items": {
+                  "$ref": "#/components/schemas/Operation"
+                },
+                "type": "array"
+              },
+              "tagKeys": {
+                "additionalProperties": {
+                  "description": "Optional: the logs field each identity tag key is under, where it differs from the metrics tag key, such as {\"host\": \"hostname\"}. Absent keys are used as they are, so a tag key that is not a field name needs an entry here, or a save refuses the rule.",
+                  "type": "string"
+                },
+                "default": {},
+                "description": "Optional: the logs field each identity tag key is under, where it differs from the metrics tag key, such as {\"host\": \"hostname\"}. Absent keys are used as they are, so a tag key that is not a field name needs an entry here, or a save refuses the rule.",
+                "type": "object"
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "description": "Once per episode, sends the anomalous key\u0027s logs from a logs dataset to these destinations, from the lookback before the episode\u0027s start up to its start. For a rule that also sends its series raw, up to when raw sending is due to start.",
+        "type": "object"
+      },
+      "RuleBackfillMetricsAction": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RuleAction"
+          },
+          {
+            "properties": {
+              "datasetId": {
+                "description": "The pipeline\u0027s data lake. A metrics pipeline fills it for you.",
+                "pattern": "[a-z0-9]{1,13}",
+                "type": "string"
+              },
+              "lookback": {
+                "default": "PT45M",
+                "description": "How long before the episode\u0027s start the backfill reads. Default 45 minutes. Datadog drops metric points over an hour old; a longer lookback only helps a metric with historical ingestion enabled.",
+                "example": "PT45M",
+                "format": "ISO-8601",
+                "type": "string"
+              },
+              "sinks": {
+                "default": [],
+                "description": "The Datadog destinations to send to. A metrics pipeline fills them for you.",
+                "items": {
+                  "$ref": "#/components/schemas/Operation"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "description": "Once per episode, sends the anomalous key\u0027s raw metrics from the pipeline\u0027s data lake to its Datadog destinations, from the lookback before the start up to the episode\u0027s estimated end when Grepr requests the backfill, or to one minute after it when Grepr schedules raw sending for the episode, even if no raw points are sent. Distributions and cumulative counters are left out.",
+        "type": "object"
+      },
+      "RuleDeaggregateAction": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RuleAction"
+          }
+        ],
+        "description": "While an episode is open, sends the anomalous key\u0027s series raw. By default the raw points replace their share of the rollups; deaggregation changes that.",
+        "type": "object"
+      },
+      "RuleHookAction": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/RuleAction"
+          },
+          {
+            "properties": {
+              "on": {
+                "default": [
+                  "start"
+                ],
+                "description": "The events sent: [start], or [start, end]. A PagerDuty target gets both either way.",
+                "items": {
+                  "$ref": "#/components/schemas/HookEvent"
+                },
+                "type": "array"
+              },
+              "target": {
+                "description": "The id of the notification target to send to.",
+                "example": "2a9k1x",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "description": "Notifies a notification target, such as Slack, PagerDuty, a webhook or email, when an episode starts, and when it ends if on includes end. A PagerDuty target always gets both, so that the incident it opens is resolved.",
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      },
+      "RuleKey": {
+        "description": "What the rule is evaluated per: one to four tag keys, such as host. Each combination of their values is one key, with its own episodes. Required.",
+        "properties": {
+          "only": {
+            "additionalProperties": {
+              "description": "Tag key → the only values the rule watches, at most 100 per key. A key not listed takes every value.",
+              "example": {
+                "service": [
+                  "checkout",
+                  "search"
+                ]
+              },
+              "items": {
+                "description": "Tag key → the only values the rule watches, at most 100 per key. A key not listed takes every value.",
+                "example": "{\"service\":[\"checkout\",\"search\"]}",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "default": {},
+            "description": "Tag key → the only values the rule watches, at most 100 per key. A key not listed takes every value.",
+            "example": {
+              "service": [
+                "checkout",
+                "search"
+              ]
+            },
+            "type": "object"
+          },
+          "tags": {
+            "default": [],
+            "description": "One to four tag keys, such as service or host.",
+            "example": [
+              "service"
+            ],
+            "items": {
+              "description": "One to four tag keys, such as service or host.",
+              "example": "[\"service\"]",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "S3DataWarehouse": {
@@ -19307,6 +20245,39 @@
         ],
         "type": "object"
       },
+      "SendIssueTicketRequest": {
+        "description": "Sends an issue to Jira as a new ticket.",
+        "properties": {
+          "integrationId": {
+            "description": "The Jira integration to create the ticket through; the caller must be able to edit it. A send again goes through the unconfirmed send\u0027s integration while the organization has it, or is refused with UNSETTLED_SEND.",
+            "type": "string"
+          },
+          "issueType": {
+            "description": "The name of the ticket\u0027s type in that project, such as `Bug`.",
+            "type": "string"
+          },
+          "projectKey": {
+            "description": "The Jira project to create the ticket in, such as `OPS`.",
+            "type": "string"
+          },
+          "sendAgainOf": {
+            "description": "To send again after a send Jira didn\u0027t confirm: that send\u0027s `startedAt`, as the issue\u0027s `ticketSend` shows it. While the issue has an unconfirmed send, a send that doesn\u0027t name it is refused with UNSETTLED_SEND, so a repeated request, or one prepared before that send, never sends again. Leave it out for a first send.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "siteOrigin": {
+            "description": "The Jira site the caller chose to send to, as an https origin such as `https://acme.atlassian.net`: the site the integration pointed at when they chose it. A send through an integration that points at another site, or at none, by then is refused with TICKET_SITE_CHANGED.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "integrationId",
+          "issueType",
+          "projectKey",
+          "siteOrigin"
+        ],
+        "type": "object"
+      },
       "ServiceAccountRead": {
         "description": "Service account for programmatic API access",
         "properties": {
@@ -19601,7 +20572,7 @@
         "description": "How the lake stores the distribution points of the metrics a name pattern matches, in place of its own storage.",
         "properties": {
           "maxCentroids": {
-            "description": "The most centroids each matched point\u0027s t-digest keeps: 0 keeps one for each bin of the sketch; otherwise any integer from 32 to 4096. Absent, the lake\u0027s own cap applies, and follows it when it changes.",
+            "description": "How much detail the lake keeps of each matched distribution: 32 to 4096, or 0 for the default. Absent, the lake\u0027s own setting.",
             "format": "int32",
             "type": "integer"
           },
@@ -20916,8 +21887,8 @@
             "type": "string"
           },
           "watermarkDelay": {
-            "default": "PT5S",
-            "description": "Delay for watermark generation. Default is 5 seconds. Watermarks are used to track event time progress in streaming jobs. The watermark is usually the maximum event time seen by a processing task minus this delay. Watermarks are used to trigger time-based operations like windowing. This delay defines how far behind the system can be in processing events before it considers the event time to be \u0027late\u0027. Late events would not be included in windowing operations that might have already been closed (ie where the data is already sent). This also means that the results of windowing operations will be delayed by this delay, as the system waits for the watermark to catch up. For more information, see the Flink documentation on watermarks.",
+            "default": "PT15S",
+            "description": "Delay for SQL watermark generation. Default is 15 seconds. SQL generates its own watermarks from event timestamps, independently of upstream watermarks. This allowance delays event-time finalization, such as closing a window, rather than forwarding every event. Events for a closed window can be dropped, and event-time joins can miss matches after their state expires. Increase this delay to tolerate more out-of-order events.",
             "example": "PT20.345S",
             "format": "ISO-8601",
             "type": "string"
@@ -21369,6 +22340,26 @@
           "predicate",
           "select",
           "start"
+        ],
+        "type": "object"
+      },
+      "SubjectTag": {
+        "description": "One tag of an episode\u0027s key and its value.",
+        "properties": {
+          "tag": {
+            "description": "The tag\u0027s name, cut for display at 1,024 characters.",
+            "example": "pod",
+            "type": "string"
+          },
+          "value": {
+            "description": "The tag\u0027s value, cut for display at 1,024 characters.",
+            "example": "web-1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag",
+          "value"
         ],
         "type": "object"
       },
@@ -21925,13 +22916,13 @@
           "keyAttributePaths": {
             "default": [
               [
-                "http.method"
+                "http.request.method"
               ]
             ],
             "description": "Span attributes that distinguish traces with the same operations. Tail sampling compares each trace with others that share its operations and these attribute values. Each inner array is one attribute path. Every span\u0027s service, and the Datadog resource of each span where a request enters a service, are always compared.",
             "example": [
               [
-                "http.method"
+                "http.request.method"
               ],
               [
                 "db.operation"
@@ -21944,13 +22935,13 @@
             "items": {
               "default": [
                 [
-                  "http.method"
+                  "http.request.method"
                 ]
               ],
               "description": "Span attributes that distinguish traces with the same operations. Tail sampling compares each trace with others that share its operations and these attribute values. Each inner array is one attribute path. Every span\u0027s service, and the Datadog resource of each span where a request enters a service, are always compared.",
               "example": [
                 [
-                  "http.method"
+                  "http.request.method"
                 ],
                 [
                   "db.operation"
@@ -21961,9 +22952,9 @@
                 ]
               ],
               "items": {
-                "default": "[[\"http.method\"]]",
+                "default": "[[\"http.request.method\"]]",
                 "description": "Span attributes that distinguish traces with the same operations. Tail sampling compares each trace with others that share its operations and these attribute values. Each inner array is one attribute path. Every span\u0027s service, and the Datadog resource of each span where a request enters a service, are always compared.",
-                "example": "[[\"http.method\"],[\"db.operation\"],[\"error\",\"code\"]]",
+                "example": "[[\"http.request.method\"],[\"db.operation\"],[\"error\",\"code\"]]",
                 "title": "Key Attribute Paths",
                 "type": "string"
               },
@@ -22046,6 +23037,86 @@
           }
         },
         "title": "Tail Sampling Configuration",
+        "type": "object"
+      },
+      "TargetDelivery": {
+        "description": "The delivery.",
+        "properties": {
+          "attempts": {
+            "description": "How many attempts are recorded across all messages of this delivery.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "eventType": {
+            "description": "What the event reports.",
+            "enum": [
+              "start",
+              "end",
+              "test"
+            ],
+            "type": "string"
+          },
+          "finishedAt": {
+            "description": "When the delivery finished, absent while it is pending.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The delivery\u0027s id, for its attempts.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "key": {
+            "description": "The episode\u0027s key, the text an anomaly episode\u0027s key filter matches: each tag as \u0027tag:value\u0027 in the rule\u0027s key order, joined by \u0027, \u0027. Absent for a test.",
+            "example": "pod:web-1, region:eu",
+            "type": "string"
+          },
+          "lastStatus": {
+            "description": "The receiver\u0027s status at the last attempt, when it gave one.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "messageAttempts": {
+            "description": "How many attempts are recorded for the message the delivery stands at, such as the episode\u0027s end; above 1 when that message was retried, and 0 when the latest attempt was for another message or there is none.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "pipelineId": {
+            "description": "The pipeline whose rule made the event, to find its episode: the pipeline\u0027s anomaly history filtered by rule and key. Absent for a test.",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why the delivery failed or wasn\u0027t sent, when it didn\u0027t succeed.",
+            "type": "string"
+          },
+          "rule": {
+            "description": "The rule the event is of; absent for a test.",
+            "type": "string"
+          },
+          "state": {
+            "description": "Where the delivery stands.",
+            "enum": [
+              "pending",
+              "delivered",
+              "given_up",
+              "dropped"
+            ],
+            "type": "string"
+          },
+          "subject": {
+            "additionalProperties": {
+              "description": "The tag values the episode is about; absent for a test.",
+              "type": "string"
+            },
+            "description": "The tag values the episode is about; absent for a test.",
+            "type": "object"
+          },
+          "time": {
+            "description": "The delivery\u0027s last activity: when it was created, its status changed or an attempt was recorded.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "TeamAssignment": {
@@ -23788,6 +24859,19 @@
             "type": "boolean"
           }
         },
+        "type": "object"
+      },
+      "UnlinkIssueTicketRequest": {
+        "description": "Unlinks the ticket an issue was sent to.",
+        "properties": {
+          "key": {
+            "description": "The key of the ticket the caller saw on the issue, such as `OPS-481`. When the issue records another ticket by now, the request is refused with TICKET_CHANGED.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
         "type": "object"
       },
       "UnparseableException": {
@@ -28922,105 +30006,6 @@
         ]
       }
     },
-    "/v1/datasets/{id}/metric-suggestions": {
-      "get": {
-        "description": "Get a metrics dataset\u0027s metric names, tag keys and values, for autofill. Refreshed hourly from the dataset\u0027s lake.",
-        "operationId": "getMetricSuggestions",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MetricSuggestionsResponse"
-                }
-              }
-            },
-            "description": "The suggestions; empty lists when the dataset has none yet."
-          },
-          "404": {
-            "description": "Dataset not found."
-          }
-        },
-        "security": [
-          {
-            "grepr-api-key": []
-          },
-          {
-            "grepr-oidc": []
-          }
-        ],
-        "summary": "Get a metrics dataset\u0027s suggestions",
-        "tags": [
-          "Datasets"
-        ]
-      }
-    },
-    "/v1/datasets/{id}/metric-suggestions/metric-keys": {
-      "get": {
-        "description": "Get the named metrics\u0027 tag keys in a metrics dataset, for autofill. Refreshed hourly from the dataset\u0027s lake.",
-        "operationId": "getMetricKeys",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "The metrics whose tag keys to read, at most 50.",
-            "in": "query",
-            "name": "metric",
-            "schema": {
-              "items": {
-                "type": "string"
-              },
-              "maxItems": 50,
-              "minItems": 0,
-              "type": "array"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MetricKeysResponse"
-                }
-              }
-            },
-            "description": "The keys; no entry for a metric the suggestions don\u0027t hold."
-          },
-          "404": {
-            "description": "Dataset not found."
-          }
-        },
-        "security": [
-          {
-            "grepr-api-key": []
-          },
-          {
-            "grepr-oidc": []
-          }
-        ],
-        "summary": "Get the named metrics\u0027 tag keys",
-        "tags": [
-          "Datasets"
-        ]
-      }
-    },
     "/v1/datasets/{id}/tables/{tableKey}/column-metrics": {
       "get": {
         "description": "Returns whether the table\u0027s default column statistics mode is Grepr\u0027s, truncate(16), which collects min/max values and null counts on every column of its data files that has no per-column mode, indexed columns past the first 100 included, so searches can skip files on them. Off by default: the table then has Iceberg\u0027s inferred statistics on its first 100 columns, unless mode reports a default set outside Grepr. spans_raw keeps them on its built-in span fields either way. Supported for logs_raw and spans_raw.",
@@ -33156,6 +34141,71 @@
           }
         ],
         "summary": "Creates or updates a Jira MCP integration credential",
+        "tags": [
+          "Jira MCP Integration"
+        ]
+      }
+    },
+    "/v1/integrations/jira-mcp/{id}/projects": {
+      "get": {
+        "description": "Lists the Jira projects the integration\u0027s credential can create tickets in, with the ticket types each project accepts. The optional query narrows the projects by name or key.",
+        "operationId": "projects",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JiraProject"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Projects retrieved successfully"
+          },
+          "400": {
+            "description": "The integration has no stored API key"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "502": {
+            "description": "Jira refused the request or could not be reached."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "List the Jira projects of a Jira MCP integration",
         "tags": [
           "Jira MCP Integration"
         ]
@@ -40902,6 +41952,284 @@
         ]
       }
     },
+    "/v1/issues/{idOrNumber}/ticket": {
+      "post": {
+        "description": "Creates a Jira ticket from an open issue through one of the organization\u0027s Jira integrations, on the Jira site the request names, with the issue\u0027s description, next step, evidence, entities, priority and a link back, and records the ticket on the issue. Before it creates the ticket, Grepr searches the Jira site for the issue\u0027s `grepr-\u003cissue id\u003e` label and records a ticket it finds instead. A Triage or Ready issue moves to Waiting, as does a Monitoring issue with no revisit time, and the issue\u0027s expiry is cleared. Grepr records one ticket per issue. One send, or check of Jira, runs on an issue at a time. When Jira doesn\u0027t answer the create, the issue\u0027s `ticketSend` is `UNCONFIRMED`, and Grepr does nothing more on its own: check Jira again, or send again with `sendAgainOf` naming that send, through that send\u0027s integration while the organization has it. Needs edit on the issue and on the integration. People only.",
+        "operationId": "sendTicket",
+        "parameters": [
+          {
+            "description": "The issue\u0027s 13-character id, or its number, such as 142.",
+            "in": "path",
+            "name": "idOrNumber",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendIssueTicketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issue"
+                }
+              }
+            },
+            "description": "Ticket created or found, and recorded"
+          },
+          "400": {
+            "description": "The integration can\u0027t be used, such as one missing its stored credential. Grepr created no ticket, and the issue is as it was"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueErrorResponse"
+                }
+              }
+            },
+            "description": "No permission on the issue or the integration, or not a person"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueErrorResponse"
+                }
+              }
+            },
+            "description": "Issue or integration not found. When the issue was deleted while Grepr sent it, the message names the ticket Jira has"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueErrorResponse"
+                }
+              }
+            },
+            "description": "ISSUE_CLOSED: reopen it first. TICKET_EXISTS: it was sent already; when that ticket was recorded while this send waited on Jira, the message names both tickets with their pages. TICKET_IN_FLIGHT: another send or check is under way, or started while this send waited on Jira for over 5 minutes; then the message names the ticket Jira has, which Grepr didn\u0027t record. UNSETTLED_SEND: the issue has a send Jira didn\u0027t confirm, and `sendAgainOf` doesn\u0027t name it, or the request goes through another integration than that send\u0027s while the organization has it; check Jira again, or send again through that send\u0027s integration. TICKET_SITE_CHANGED: the integration points at no Jira site, or at another one than `siteOrigin` names, and Grepr called no Jira. TICKET_DUPLICATES: Jira has more than one ticket with the issue\u0027s label, each named with its page; remove the label from the extra tickets in Jira, then check Jira again or send again. Grepr created no ticket, and the issue is as it was"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueErrorResponse"
+                }
+              }
+            },
+            "description": "TICKET_REFUSED: Jira, or the integration\u0027s MCP server, refused the request or was never reached, the integration was deleted while Grepr sent, or Jira didn\u0027t answer the search before the create; the message says why. Grepr created no ticket, and the issue is as it was"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueErrorResponse"
+                }
+              }
+            },
+            "description": "TICKET_UNCONFIRMED: Jira didn\u0027t answer the create, so the issue\u0027s `ticketSend` is `UNCONFIRMED`"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Send an issue to Jira",
+        "tags": [
+          "Issues"
+        ]
+      }
+    },
+    "/v1/issues/{idOrNumber}/ticket/check": {
+      "post": {
+        "description": "For an issue, open or closed, whose `ticketSend` is `UNCONFIRMED`, searches that send\u0027s Jira site for the issue\u0027s `grepr-\u003cissue id\u003e` label: a send without the create. While it looks, `ticketSend` is `SENDING`. A ticket found is recorded on the issue as a send records it. When Jira has no such ticket, or the search fails, the unconfirmed send is put back as it was; Jira\u0027s search can take a while to show a ticket created moments ago. Needs edit on the issue and on the send\u0027s integration. People only.",
+        "operationId": "checkTicket",
+        "parameters": [
+          {
+            "description": "The issue\u0027s 13-character id, or its number, such as 142.",
+            "in": "path",
+            "name": "idOrNumber",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issue"
+                }
+              }
+            },
+            "description": "The issue, with its ticket when Jira has it"
+          },
+          "400": {
+            "description": "The send\u0027s integration can\u0027t be used, such as one missing its stored credential; the send stays unconfirmed"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueErrorResponse"
+                }
+              }
+            },
+            "description": "No permission on the issue or the send\u0027s integration, or not a person"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueErrorResponse"
+                }
+              }
+            },
+            "description": "Issue not found. When the issue was deleted while Grepr looked, the message names the ticket Jira has"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueErrorResponse"
+                }
+              }
+            },
+            "description": "NO_UNCONFIRMED_SEND: the issue has no unconfirmed send. TICKET_EXISTS: it has a ticket; when that ticket was recorded while Grepr looked, the message names both tickets with their pages. TICKET_IN_FLIGHT: a send or check is under way, or started while this check waited on Jira for over 5 minutes; then the message names the ticket Jira has, which Grepr didn\u0027t record. TICKET_DUPLICATES: Jira has more than one ticket with the issue\u0027s label, each named with its page; remove the label from the extra tickets in Jira, then check again. The send stays unconfirmed"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueErrorResponse"
+                }
+              }
+            },
+            "description": "TICKET_REFUSED: Jira refused or didn\u0027t answer the search, or Grepr can\u0027t look on the send\u0027s site because its integration was deleted or points at another site; the message says why, and the send stays unconfirmed"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Check Jira again for an issue\u0027s ticket",
+        "tags": [
+          "Issues"
+        ]
+      }
+    },
+    "/v1/issues/{idOrNumber}/ticket/unlink": {
+      "post": {
+        "description": "Clears the ticket recorded on the issue, open or closed, with one history entry; the issue\u0027s state, expiry and locks stay as they are, and the issue can be sent to Jira again. Grepr doesn\u0027t call Jira: the ticket stays there, and a later send finds it again by its `grepr-\u003cissue id\u003e` label unless the label is removed first. Needs edit on the issue, no permission on an integration. People only.",
+        "operationId": "unlinkTicket",
+        "parameters": [
+          {
+            "description": "The issue\u0027s 13-character id, or its number, such as 142.",
+            "in": "path",
+            "name": "idOrNumber",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnlinkIssueTicketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Issue"
+                }
+              }
+            },
+            "description": "The issue without its ticket"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueErrorResponse"
+                }
+              }
+            },
+            "description": "No permission on the issue, or not a person"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueErrorResponse"
+                }
+              }
+            },
+            "description": "Issue not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueErrorResponse"
+                }
+              }
+            },
+            "description": "NO_TICKET: the issue records no ticket. TICKET_CHANGED: it records another ticket than the request\u0027s key; the message names it, and the issue is as it was"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Unlink an issue\u0027s Jira ticket",
+        "tags": [
+          "Issues"
+        ]
+      }
+    },
     "/v1/issues/{idOrNumber}/transitions": {
       "post": {
         "description": "Moves an issue through its lifecycle: Triage, Ready, In progress, Waiting, Monitoring, Closed. Closing needs a resolution; Monitoring needs a revisit time or expiry; both need every assignee done unless a person forces it.",
@@ -41145,7 +42473,7 @@
     },
     "/v1/jobs/async": {
       "post": {
-        "description": "Submit an async job (`streaming` or `batch`). This is an asynchronous operation which returns an identifier (field: `id`) for the job to be created, in the response. The id can be used to query the status of the job using the `GET` jobs endpoint. Job creation lifecycle is represented by the state field in the `GET` response. States represent the following:\n - `PENDING`: Job has been successfully accepted for submission\n - `WAITING`: Job is waiting on other jobs to finish to be submitted.\n - `STARTING`: Job is being transitioned to the `RUNNING` state.\n - `RUNNING`: Job is running.\n - `FAILED` : Job creation failed.\n",
+        "description": "Submit an async job (`streaming` or `batch`). This is an asynchronous operation which returns an identifier (field: `id`) for the job to be created, in the response. The id can be used to query the status of the job using the `GET` jobs endpoint. Job creation lifecycle is represented by the state field in the `GET` response. States represent the following:\n - `PENDING`: Job has been successfully accepted for submission\n - `WAITING`: Job is waiting to be submitted: for another job to finish, or for a Grepr release to finish rolling out.\n - `STARTING`: Job is being transitioned to the `RUNNING` state.\n - `RUNNING`: Job is running.\n - `FAILED` : Job creation failed.\n",
         "operationId": "submitAsyncJob",
         "requestBody": {
           "content": {
@@ -41545,7 +42873,7 @@
     },
     "/v1/jobs/{id}/progress": {
       "get": {
-        "description": "Gets what a logs backfill is doing: waiting, selecting its events with Athena, or sending them, with how many it has read and each vendor has received. Read live while the backfill runs; the final counts once it ends.",
+        "description": "Gets what a logs or metrics backfill is doing: waiting, selecting its data from the data lake, or sending it. A logs backfill counts the events it has read and each vendor has received. A metrics backfill counts, by vendor, the points it has read and the vendor accepted, and the vendor\u0027s accepted and failed requests. Read live while the backfill runs, some seconds behind its sinks; once it finishes, its final counts; once it fails, what its sinks had counted by then; once it is cancelled, the last counts it reported before the cancel.",
         "operationId": "getBackfillProgress",
         "parameters": [
           {
@@ -41574,7 +42902,7 @@
             "description": "Unauthorized"
           },
           "404": {
-            "description": "No logs backfill has this id."
+            "description": "No logs or metrics backfill has this id."
           }
         },
         "security": [
@@ -41980,6 +43308,402 @@
         ]
       }
     },
+    "/v1/notification-targets": {
+      "get": {
+        "operationId": "listNotificationTargets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemsCollectionNotificationTarget"
+                }
+              }
+            },
+            "description": "Targets retrieved successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "List notification targets",
+        "tags": [
+          "Notification Targets"
+        ]
+      },
+      "post": {
+        "operationId": "createNotificationTarget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationTargetWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationTarget"
+                }
+              }
+            },
+            "description": "Target created successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "409": {
+            "description": "A target with this name already exists."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Create a notification target",
+        "tags": [
+          "Notification Targets"
+        ]
+      }
+    },
+    "/v1/notification-targets/test": {
+      "post": {
+        "operationId": "testUnsavedNotificationTarget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationTargetWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryAttempt"
+                }
+              }
+            },
+            "description": "The test\u0027s attempt, whether or not it succeeded"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Test a webhook, Slack or PagerDuty target before saving it",
+        "tags": [
+          "Notification Targets"
+        ]
+      }
+    },
+    "/v1/notification-targets/{id}": {
+      "delete": {
+        "operationId": "deleteNotificationTarget",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Target deleted"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "409": {
+            "description": "A saved pipeline\u0027s rules still send to the target."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Delete a notification target",
+        "tags": [
+          "Notification Targets"
+        ]
+      },
+      "get": {
+        "operationId": "getNotificationTarget",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationTarget"
+                }
+              }
+            },
+            "description": "Target retrieved successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Get a notification target",
+        "tags": [
+          "Notification Targets"
+        ]
+      },
+      "put": {
+        "operationId": "updateNotificationTarget",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationTargetWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationTarget"
+                }
+              }
+            },
+            "description": "Target updated successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "409": {
+            "description": "A target with this name already exists."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Update a notification target",
+        "tags": [
+          "Notification Targets"
+        ]
+      }
+    },
+    "/v1/notification-targets/{id}/deliveries": {
+      "get": {
+        "description": "Returns the target\u0027s deliveries, most recently active first: the last attempt or change, then id. Pass a page\u0027s nextCursor as cursor to get the next page.",
+        "operationId": "listNotificationTargetDeliveries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveriesPage"
+                }
+              }
+            },
+            "description": "Deliveries retrieved successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "List a notification target\u0027s deliveries",
+        "tags": [
+          "Notification Targets"
+        ]
+      }
+    },
+    "/v1/notification-targets/{id}/deliveries/{deliveryId}": {
+      "get": {
+        "operationId": "getNotificationTargetDelivery",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "deliveryId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryDetail"
+                }
+              }
+            },
+            "description": "Delivery retrieved successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Get a notification target\u0027s delivery with its attempts",
+        "tags": [
+          "Notification Targets"
+        ]
+      }
+    },
+    "/v1/notification-targets/{id}/test": {
+      "post": {
+        "operationId": "testNotificationTarget",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryAttempt"
+                }
+              }
+            },
+            "description": "The test\u0027s attempt, whether or not it succeeded"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Test a saved notification target",
+        "tags": [
+          "Notification Targets"
+        ]
+      }
+    },
     "/v1/organization": {
       "get": {
         "description": "Get the organization to which the authenticated user belongs.",
@@ -42276,6 +44000,192 @@
         "summary": "Verify and apply or suggest a pipeline change",
         "tags": [
           "Pipeline Changes"
+        ]
+      }
+    },
+    "/v1/pipelines/{pipelineId}/anomalies/history": {
+      "get": {
+        "operationId": "history",
+        "parameters": [
+          {
+            "description": "Pipeline ID",
+            "example": "pipe-prod-1",
+            "in": "path",
+            "name": "pipelineId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "\u0027open\u0027 lists every episode open now and ignores the range; \u0027all\u0027 (the default) lists the episodes that started in the range.",
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The start of the range of episode starts, an ISO instant; an episode that started at this instant is in the range. Defaults to 30 days before \u0027to\u0027.",
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The end of the range of episode starts, an ISO instant; an episode that started at this instant is in the range. Defaults to the later of now and the furthest data time the pipeline has reported.",
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Keep only these rules. Repeat the parameter for several. The gaps listed are then these rules\u0027 and those that could affect any rule.",
+            "in": "query",
+            "name": "rule",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Keep only episodes whose key contains this text, case-sensitive, such as \u0027pod:web-1\u0027.",
+            "in": "query",
+            "name": "key",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The previous page\u0027s nextCursor.",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The most episodes to return: 50 by default, 1 to 200.",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnomalyHistoryPage"
+                }
+              }
+            },
+            "description": "Episodes retrieved successfully"
+          },
+          "400": {
+            "description": "The range is reversed or longer than 30 days, measured from \u0027from\u0027 to \u0027to\u0027 whatever the server\u0027s clock says (exactly 30 days is taken, and so is a range of one instant), the state is neither \u0027open\u0027 nor \u0027all\u0027, or the cursor is not one this call gave, the limit is outside 1 to 200, or a filter contains a NUL character."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden - The caller may not view the pipeline."
+          },
+          "404": {
+            "description": "Not Found - Pipeline not found."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Page a pipeline\u0027s anomaly episodes",
+        "tags": [
+          "Pipeline Anomalies"
+        ]
+      }
+    },
+    "/v1/pipelines/{pipelineId}/anomalies/summary": {
+      "get": {
+        "operationId": "summary",
+        "parameters": [
+          {
+            "description": "Pipeline ID",
+            "example": "pipe-prod-1",
+            "in": "path",
+            "name": "pipelineId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The start of the range the started, held back and notified counts cover, an ISO instant; a decision made at this instant is counted. Defaults to 24 hours before \u0027to\u0027. Episode starts at this instant are also counted, in data time.",
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The end of the range, an ISO instant; a decision made at this instant is not counted, so ranges that follow one another count each decision once. Episode starts at this instant are also excluded, in data time. Defaults to the server\u0027s clock now.",
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnomalySummary"
+                }
+              }
+            },
+            "description": "Summary retrieved successfully"
+          },
+          "400": {
+            "description": "The range is empty or reversed, or its default start cannot be represented."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden - The caller may not view the pipeline."
+          },
+          "404": {
+            "description": "Not Found - Pipeline not found."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Summarize a pipeline\u0027s anomaly rules",
+        "tags": [
+          "Pipeline Anomalies"
         ]
       }
     },
@@ -44650,6 +46560,14 @@
       "name": "Templates"
     },
     {
+      "description": "What a metrics pipeline\u0027s anomaly rules found: what is firing now and past episodes",
+      "name": "Pipeline Anomalies"
+    },
+    {
+      "description": "Where anomaly rules send notifications: Slack, PagerDuty, webhooks and email",
+      "name": "Notification Targets"
+    },
+    {
       "description": "A dataset is the unit of storage in Grepr. A dataset tells a Grepr pipeline where data of various types should be stored and it tells the query engine where to read data from when queried.",
       "name": "Datasets"
     },
@@ -44772,7 +46690,9 @@
         "Status Metrics",
         "External Triggers",
         "Job Actions",
-        "Triggers"
+        "Triggers",
+        "Pipeline Anomalies",
+        "Notification Targets"
       ]
     },
     {
