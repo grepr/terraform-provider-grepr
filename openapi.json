@@ -3922,6 +3922,15 @@
             "format": "int64",
             "type": "integer"
           },
+          "coverageWaitUntil": {
+            "description": "While the backfill is pending and waiting for the data lake to catch up to the end of its range, when that wait ends. It waits at most an hour, and other holds can still start it later.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "coverageWarning": {
+            "description": "What the backfill can say of the data it exports. Nothing reports how far the data lake had got when the export read it, so data committed later may be missing.",
+            "type": "string"
+          },
           "eventsDelivered": {
             "additionalProperties": {
               "description": "The events each vendor confirmed receiving, by vendor integration id.",
@@ -3944,6 +3953,11 @@
           },
           "failureReason": {
             "description": "Why the backfill failed, when it did.",
+            "type": "string"
+          },
+          "futureFrom": {
+            "description": "When the backfill\u0027s submission began, if that was before the end of its range: data after this time may be missing.",
+            "format": "date-time",
             "type": "string"
           },
           "phase": {
@@ -4014,6 +4028,7 @@
           }
         },
         "required": [
+          "coverageWarning",
           "phase"
         ],
         "type": "object"
@@ -42873,7 +42888,7 @@
     },
     "/v1/jobs/{id}/progress": {
       "get": {
-        "description": "Gets what a logs or metrics backfill is doing: waiting, selecting its data from the data lake, or sending it. A logs backfill counts the events it has read and each vendor has received. A metrics backfill counts, by vendor, the points it has read and the vendor accepted, and the vendor\u0027s accepted and failed requests. Read live while the backfill runs, some seconds behind its sinks; once it finishes, its final counts; once it fails, what its sinks had counted by then; once it is cancelled, the last counts it reported before the cancel.",
+        "description": "Gets what a logs, spans or metrics backfill is doing: waiting, selecting its data from the data lake, or sending it. A spans backfill reports its state, with no counts. A logs backfill counts the events it has read and each vendor has received. A metrics backfill counts, by vendor, the points it has read and the vendor accepted, and the vendor\u0027s accepted and failed requests. Read live while the backfill runs, some seconds behind its sinks; once it finishes, its final counts; once it fails, what its sinks had counted by then; once it is cancelled, the last counts it reported before the cancel. Every backfill says its coverage is unverified: data committed to the lake after it read may be missing.",
         "operationId": "getBackfillProgress",
         "parameters": [
           {
@@ -42902,7 +42917,7 @@
             "description": "Unauthorized"
           },
           "404": {
-            "description": "No logs or metrics backfill has this id."
+            "description": "No logs, spans or metrics backfill has this id."
           }
         },
         "security": [
