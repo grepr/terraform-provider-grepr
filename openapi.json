@@ -14362,7 +14362,7 @@
         ]
       },
       "MetricsRuleFunction": {
-        "description": "A function an aggregation takes. DEFAULT is each metric\u0027s own function: its per-metric setting, else its type\u0027s default. PERCENTILE takes a rank, such as 0.95.",
+        "description": "A function an aggregation takes. DEFAULT is each metric\u0027s own function: its per-metric setting, else its type\u0027s default. PERCENTILE takes a rank, such as 0.95. In an anomaly rule, a source of distributions reads their observations, and COUNT, an anomaly rule\u0027s only, counts them.",
         "enum": [
           "DEFAULT",
           "SUM",
@@ -14370,7 +14370,8 @@
           "LATEST",
           "MAX",
           "MIN",
-          "PERCENTILE"
+          "PERCENTILE",
+          "COUNT"
         ],
         "type": "string"
       },
