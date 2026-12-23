@@ -3483,6 +3483,9 @@
             "format": "ISO-8601",
             "type": "string"
           },
+          "onMissingData": {
+            "$ref": "#/components/schemas/MissingDataAction"
+          },
           "per": {
             "$ref": "#/components/schemas/RuleKey"
           },
@@ -3553,6 +3556,15 @@
           },
           "projectedEnd": {
             "description": "When the episode is estimated to end if its key doesn\u0027t fire again, a data time, as last recorded. For a closed episode, read end instead.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why the episode isn\u0027t a value crossing the rule\u0027s line: \u0027noData\u0027 (open because the key stopped reporting), \u0027reportingResumed\u0027 (the key reported again) or \u0027retentionExpired\u0027 (ended after 4 hours with no data). Absent for an episode of a value.",
+            "type": "string"
+          },
+          "reasonAt": {
+            "description": "When the reason began, a data time. Absent when reason is.",
             "format": "date-time",
             "type": "string"
           },
@@ -15482,6 +15494,13 @@
           "type"
         ],
         "type": "object"
+      },
+      "MissingDataAction": {
+        "description": "What a rule does when a key that was reporting sends nothing: alert.",
+        "enum": [
+          "alert"
+        ],
+        "type": "string"
       },
       "ModelConfiguration": {
         "properties": {
