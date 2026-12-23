@@ -6296,6 +6296,36 @@
         ],
         "type": "object"
       },
+      "CreateTemporaryException": {
+        "description": "A request to pass a query\u0027s logs through the pipeline\u0027s log reducers raw for a while, and optionally to re-send the logs the query matched just before it started. A request whose operation and query match an active exception extends that one instead.",
+        "properties": {
+          "backfill": {
+            "$ref": "#/components/schemas/TemporaryExceptionBackfillRequest"
+          },
+          "operation": {
+            "description": "The reducer that applies the exception, by its name in the pipeline. Use one of the names in the list response\u0027s operations. Optional when there is only one.",
+            "example": "log_reducer",
+            "type": "string"
+          },
+          "passthrough": {
+            "$ref": "#/components/schemas/TemporaryExceptionPassthrough"
+          },
+          "query": {
+            "$ref": "#/components/schemas/TemporaryExceptionQuery"
+          },
+          "reason": {
+            "description": "Why the exception is needed, shown with it.",
+            "example": "Datadog monitor 1234: checkout error rate",
+            "maxLength": 500,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
       "CreateUser": {
         "properties": {
           "email": {
@@ -8294,7 +8324,7 @@
             "uniqueItems": true
           },
           "duration": {
-            "description": "How long the conditions this trigger activates stay active. A condition expires at the trigger\u0027s time plus this duration. For an event-predicate trigger, that time is the processing time at which it matches an event. For an external-source trigger, it\u0027s the notification\u0027s timestamp. A firing that carries the same variables, with the same values, as the firing that started an active condition doesn\u0027t start another one, whatever its __timestamp: the active condition keeps the later of the two expiries, and its job actions don\u0027t run again. An event-predicate trigger adds __severity to each firing from a log event, so a firing from an event of another severity starts another condition, which runs the job actions again. The rule engine applies a condition\u0027s event actions only to events whose timestamp is before the expiry. Once processing time passes a condition\u0027s expiry, a cleanup retires it. The cleanup runs while the rule engine handles events and notifications, at most once a second, so until it runs, a late event stamped before the expiry still gets the condition\u0027s event actions. A retired condition applies to no event, whatever its timestamp, and the trigger firing after that starts a new condition, which runs its job actions again.",
+            "description": "How long the conditions this trigger activates stay active. A rule engine that follows temporary exceptions on the server sends each firing to the server. The server starts the duration when it admits the firing, by its own clock, and the conditions apply from the rule engine\u0027s first poll after that, so the event that fired the trigger is covered only if that poll comes soon enough. A rule engine that does not follow the server starts the duration at the moment the pipeline handles the event that fires the trigger, as the pipeline\u0027s own clock measures it, and covers that event too. While a condition lasts, the rule engine applies its event actions to every event that matches one of its action rules. It does not apply them at the instant the duration is up or after. The pipeline checks this for every event it handles, and an event\u0027s own timestamp, however far it is from the time the pipeline handles the event, doesn\u0027t change the answer. A firing that carries the same variables, with the same values, as the firing that started an active condition doesn\u0027t start another one, whatever its __timestamp: the active condition keeps the later of the two ends, and its job actions don\u0027t run again. A trigger adds __severity to each firing from a log event, so a firing from an event of another severity starts another condition, which runs the job actions again. The trigger firing after a condition has ended starts a new condition, which runs its job actions again. A zero duration starts its actions but lets no event through.",
             "example": "PT20.345S",
             "format": "ISO-8601",
             "type": "string"
@@ -8525,80 +8555,18 @@
         ],
         "type": "object"
       },
-      "ExternalSourceTrigger": {
+      "ExtendTemporaryException": {
+        "description": "A request to make an active temporary exception last longer.",
         "properties": {
-          "conditionIds": {
-            "default": [],
-            "description": "The ids for the conditions that are activated by this trigger.",
-            "example": [
-              "condition-1, condition-2"
-            ],
-            "items": {
-              "description": "The ids for the conditions that are activated by this trigger.",
-              "example": "[\"condition-1, condition-2\"]",
-              "type": "string"
-            },
-            "type": "array",
-            "uniqueItems": true
-          },
           "duration": {
-            "description": "How long the conditions this trigger activates stay active. A condition expires at the trigger\u0027s time plus this duration. For an event-predicate trigger, that time is the processing time at which it matches an event. For an external-source trigger, it\u0027s the notification\u0027s timestamp. A firing that carries the same variables, with the same values, as the firing that started an active condition doesn\u0027t start another one, whatever its __timestamp: the active condition keeps the later of the two expiries, and its job actions don\u0027t run again. An event-predicate trigger adds __severity to each firing from a log event, so a firing from an event of another severity starts another condition, which runs the job actions again. The rule engine applies a condition\u0027s event actions only to events whose timestamp is before the expiry. Once processing time passes a condition\u0027s expiry, a cleanup retires it. The cleanup runs while the rule engine handles events and notifications, at most once a second, so until it runs, a late event stamped before the expiry still gets the condition\u0027s event actions. A retired condition applies to no event, whatever its timestamp, and the trigger firing after that starts a new condition, which runs its job actions again.",
+            "description": "How long from now the exception lasts, as an ISO-8601 duration. At most the pipeline\u0027s policy maxDuration. The end moves only if this is later than the current end, and never past the exception\u0027s startsAt plus maxDuration.",
             "example": "PT20.345S",
             "format": "ISO-8601",
             "type": "string"
-          },
-          "type": {
-            "description": "This trigger is activated by an external source, for eg: an API call from an observability tool.",
-            "enum": [
-              "event-predicate"
-            ],
-            "type": "string"
           }
         },
         "required": [
-          "conditionIds",
-          "duration",
-          "type"
-        ],
-        "type": "object",
-        "x-tags": [
-          "Triggers"
-        ]
-      },
-      "ExternalTriggerPayload": {
-        "description": "Payload that define attributes that will fire an external source trigger.",
-        "properties": {
-          "jobId": {
-            "description": "ID of the job that the trigger is meant for.",
-            "example": "ABC0123D4",
-            "type": "string"
-          },
-          "logsRuleEngineName": {
-            "description": "Name of the rule engine that will process the trigger. This must exist in the corresponding Grepr job graph.",
-            "example": "logs-rule-engine",
-            "type": "string"
-          },
-          "triggerId": {
-            "description": "ID of the external source trigger that should be triggered. This must exist in the Logs Rule Engine configuration of the corresponding job",
-            "example": "trigger-1",
-            "type": "string"
-          },
-          "variables": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/Any"
-            },
-            "description": "Variables needed by the conditions that get activated when the corresponding triggers gets fired. ",
-            "example": {
-              "__application": "app1",
-              "__service": "service1"
-            },
-            "type": "object"
-          }
-        },
-        "required": [
-          "jobId",
-          "logsRuleEngineName",
-          "triggerId"
+          "duration"
         ],
         "type": "object"
       },
@@ -24480,7 +24448,6 @@
         "description": "Template exception that can be one of several specific exception types",
         "discriminator": {
           "mapping": {
-            "external-trigger-exception": "#/components/schemas/TemplateExternalTriggerException",
             "integration-exception": "#/components/schemas/TemplateIntegrationException",
             "query-action-rule-exception": "#/components/schemas/TemplateQueryActionRuleException",
             "query-exception": "#/components/schemas/TemplateQueryException",
@@ -24494,9 +24461,6 @@
           },
           {
             "$ref": "#/components/schemas/TemplateQueryActionRuleException"
-          },
-          {
-            "$ref": "#/components/schemas/TemplateExternalTriggerException"
           },
           {
             "$ref": "#/components/schemas/TemplateIntegrationException"
@@ -24515,52 +24479,6 @@
         },
         "required": [
           "type"
-        ],
-        "type": "object"
-      },
-      "TemplateExternalTriggerException": {
-        "description": "External trigger exception for template inputs with type field",
-        "properties": {
-          "backfillDataTime": {
-            "description": "Time period for backfilling data",
-            "example": "PT2H",
-            "type": "string"
-          },
-          "backfillLimit": {
-            "description": "Maximum number of logs each backfill this exception starts may replay, at most 500,000. -1 replays every matching log and 0 replays none. When unset, the backfill uses the default.",
-            "example": 100000,
-            "format": "int32",
-            "maximum": 500000,
-            "type": "integer"
-          },
-          "id": {
-            "description": "Unique identifier for this exception",
-            "type": "string"
-          },
-          "predicate": {
-            "$ref": "#/components/schemas/EventPredicate"
-          },
-          "stopAggregatingDataTime": {
-            "description": "Time period to stop aggregating data",
-            "example": "PT1H",
-            "type": "string"
-          },
-          "triggerId": {
-            "description": "ID of the trigger to invoke",
-            "type": "string"
-          },
-          "variables": {
-            "default": [],
-            "description": "Variables to extract from events",
-            "items": {
-              "description": "Variables to extract from events",
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "predicate"
         ],
         "type": "object"
       },
@@ -24883,6 +24801,362 @@
           }
         },
         "type": "object"
+      },
+      "TemporaryException": {
+        "description": "A query a pipeline\u0027s log reducers pass through raw for a while.",
+        "properties": {
+          "backfill": {
+            "$ref": "#/components/schemas/TemporaryExceptionBackfill"
+          },
+          "backfillJobIds": {
+            "description": "The ids of every backfill job the exception started, in order. For an exception a log triggered, present whenever it started any, because it has no backfill object. For any other, present only when it started more than one; backfill.jobId is the first.",
+            "items": {
+              "description": "The ids of every backfill job the exception started, in order. For an exception a log triggered, present whenever it started any, because it has no backfill object. For any other, present only when it started more than one; backfill.jobId is the first.",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "createdBy": {
+            "description": "The display name of the user or service account that created the exception; pipeline for an exception a log triggered.",
+            "type": "string"
+          },
+          "endReason": {
+            "description": "EXPIRED: it ran out at its endsAt. ENDED: a user or service account ended it, named in endedBy. PIPELINE_CHANGED: a change to the pipeline stopped it before its endsAt.",
+            "enum": [
+              "EXPIRED",
+              "ENDED",
+              "PIPELINE_CHANGED"
+            ],
+            "type": "string"
+          },
+          "endedAt": {
+            "description": "When the exception ended: the moment it was ended or a change to the pipeline stopped it, or its endsAt when it ran out. Absent while active.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "endedBy": {
+            "description": "The display name of the user or service account that ended the exception. Present only when endReason is ENDED.",
+            "type": "string"
+          },
+          "endsAt": {
+            "description": "When the exception runs out. Extending it moves this later. Ending it early leaves this as it was.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The exception\u0027s id.",
+            "type": "string"
+          },
+          "jobId": {
+            "description": "The pipeline the exception applies to.",
+            "type": "string"
+          },
+          "lastFiredAt": {
+            "description": "For an exception a log triggered, when a log last made the trigger fire for it.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "operation": {
+            "description": "The reducer that applies the exception, by its name in the pipeline: one of the list response\u0027s operations.",
+            "example": "log_reducer",
+            "type": "string"
+          },
+          "query": {
+            "$ref": "#/components/schemas/EventPredicate"
+          },
+          "reason": {
+            "description": "Why the exception was created.",
+            "type": "string"
+          },
+          "ruleEngineName": {
+            "description": "For an exception a log triggered, the name of the step of the pipeline whose trigger fired. operation names the reducer the exception applies to, which more than one such step can share.",
+            "type": "string"
+          },
+          "ruleQuery": {
+            "$ref": "#/components/schemas/EventPredicate"
+          },
+          "scope": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Any"
+            },
+            "description": "For an exception a log triggered, the values the log carried for the trigger\u0027s variables, by the name the rule gives each: a tag by its name, an attribute with a leading at sign.",
+            "type": "object"
+          },
+          "severity": {
+            "description": "For an exception a log triggered, the severity of the log that fired the trigger. An exception is made for each severity.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "source": {
+            "description": "What created the temporary exception. USER: a person, in the UI or with a token. API: a service account. TRIGGER: a log that fired one of the pipeline\u0027s triggers.",
+            "enum": [
+              "USER",
+              "API",
+              "TRIGGER",
+              "UNKNOWN"
+            ],
+            "type": "string"
+          },
+          "startsAt": {
+            "description": "When the exception started.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "description": "ACTIVE: the pipeline is passing the exception\u0027s logs through raw. ENDED: it was ended, ran out, or a change to the pipeline stopped it; endReason says which.",
+            "enum": [
+              "ACTIVE",
+              "ENDED"
+            ],
+            "type": "string"
+          },
+          "triggerId": {
+            "description": "For an exception a log triggered, the id of the trigger that fired.",
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "When the exception was last made to last longer; absent if never.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "description": "The display name of the user or service account that last made the exception last longer; absent if no one has.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdBy",
+          "endsAt",
+          "id",
+          "jobId",
+          "operation",
+          "source",
+          "startsAt",
+          "status"
+        ],
+        "type": "object"
+      },
+      "TemporaryExceptionBackfill": {
+        "description": "The backfill the temporary exception asked for when it was created.",
+        "properties": {
+          "jobId": {
+            "description": "The backfill job\u0027s id; absent until the job exists.",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Most logs the backfill re-sends.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "lookback": {
+            "description": "How far back from the exception\u0027s start logs are re-sent.",
+            "example": "PT20.345S",
+            "format": "ISO-8601",
+            "type": "string"
+          }
+        },
+        "required": [
+          "limit",
+          "lookback"
+        ],
+        "type": "object"
+      },
+      "TemporaryExceptionBackfillRequest": {
+        "description": "Re-sends the raw logs the query matched, from now minus lookback until shortly after the exception starts, to the pipeline\u0027s vendor sinks. It runs once, when the exception is new; extending an exception never backfills.",
+        "properties": {
+          "limit": {
+            "description": "Most logs to re-send. Default and maximum 500,000.",
+            "example": 100000,
+            "format": "int32",
+            "maximum": 500000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "lookback": {
+            "description": "How far back from now to re-send logs, as an ISO-8601 duration. Positive, and at most the pipeline\u0027s policy maxBackfillLookback.",
+            "example": "PT20.345S",
+            "format": "ISO-8601",
+            "type": "string"
+          }
+        },
+        "required": [
+          "lookback"
+        ],
+        "type": "object"
+      },
+      "TemporaryExceptionConflict": {
+        "description": "Why a request for a temporary exception was refused with 409: the pipeline already has its maximum number of active exceptions.",
+        "properties": {
+          "activeExceptions": {
+            "description": "How many temporary exceptions are active on the pipeline.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "code": {
+            "description": "The HTTP status, 409.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxActiveExceptions": {
+            "description": "Most temporary exceptions that may be active on the pipeline at once.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "message": {
+            "description": "What happened, for people.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "activeExceptions",
+          "code",
+          "maxActiveExceptions",
+          "message"
+        ],
+        "type": "object"
+      },
+      "TemporaryExceptionLastEnded": {
+        "description": "When the newest ended exception of one trigger ended, for a trigger of the pipeline that has one.",
+        "properties": {
+          "endedAt": {
+            "description": "When the newest ended exception of the trigger ended: when it was ended, or when it ran out if nobody ended it.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "ruleEngineName": {
+            "description": "The name of the step of the pipeline the trigger is on.",
+            "type": "string"
+          },
+          "triggerId": {
+            "description": "The id of the trigger.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endedAt",
+          "ruleEngineName",
+          "triggerId"
+        ],
+        "type": "object"
+      },
+      "TemporaryExceptionList": {
+        "description": "A pipeline\u0027s temporary exceptions, newest first, the limits on them, and the operations a new one may name.",
+        "properties": {
+          "exceptions": {
+            "default": [],
+            "description": "With state\u003dactive, the active exceptions, newest first. With state\u003dended, one page of the ended ones, the one that ended last first.",
+            "items": {
+              "$ref": "#/components/schemas/TemporaryException"
+            },
+            "type": "array"
+          },
+          "lastEndedByRule": {
+            "description": "With state\u003dactive, for each trigger of the pipeline that has an ended exception, when its newest one ended, by step name and then trigger id. Triggers with none are left out. Absent with state\u003dended.",
+            "items": {
+              "$ref": "#/components/schemas/TemporaryExceptionLastEnded"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "description": "With state\u003dended, the cursor of the next page, to send in the next request together with the same filters; left out on the last page and with state\u003dactive.",
+            "nullable": true,
+            "type": "string"
+          },
+          "operations": {
+            "default": [],
+            "description": "The reducers in the pipeline that take temporary exceptions, by name: the names a create request\u0027s operation may use. Empty when the pipeline has none.",
+            "example": [
+              "log_reducer"
+            ],
+            "items": {
+              "description": "The reducers in the pipeline that take temporary exceptions, by name: the names a create request\u0027s operation may use. Empty when the pipeline has none.",
+              "example": "[\"log_reducer\"]",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/TemporaryExceptionPolicy"
+          }
+        },
+        "required": [
+          "exceptions",
+          "operations",
+          "policy"
+        ],
+        "type": "object"
+      },
+      "TemporaryExceptionListSource": {
+        "description": "A source of temporary exceptions to list. USER: a person, in the UI or with a token. API: a service account. TRIGGER: a log that fired one of the pipeline\u0027s triggers.",
+        "enum": [
+          "USER",
+          "API",
+          "TRIGGER"
+        ],
+        "type": "string"
+      },
+      "TemporaryExceptionListState": {
+        "default": "active",
+        "description": "Which temporary exceptions to list: active, the ones in effect, or ended, the ones that are over.",
+        "enum": [
+          "active",
+          "ended"
+        ],
+        "type": "string"
+      },
+      "TemporaryExceptionPassthrough": {
+        "description": "How long the logs the query matches pass through raw.",
+        "properties": {
+          "duration": {
+            "description": "How long, from now, the logs the query matches pass through raw, as an ISO-8601 duration. At most the pipeline\u0027s policy maxDuration.",
+            "example": "PT20.345S",
+            "format": "ISO-8601",
+            "type": "string"
+          }
+        },
+        "required": [
+          "duration"
+        ],
+        "type": "object"
+      },
+      "TemporaryExceptionPolicy": {
+        "description": "The limits on a pipeline\u0027s temporary exceptions.",
+        "properties": {
+          "maxActiveExceptions": {
+            "description": "Most exceptions that may be active at once. 0 refuses new ones.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxBackfillLookback": {
+            "description": "Longest backfill lookback, as an ISO-8601 duration.",
+            "example": "PT20.345S",
+            "format": "ISO-8601",
+            "type": "string"
+          },
+          "maxDuration": {
+            "description": "Longest an exception may last, counted from its startsAt, as an ISO-8601 duration. Extending an exception never moves its end past its startsAt plus this.",
+            "example": "PT20.345S",
+            "format": "ISO-8601",
+            "type": "string"
+          }
+        },
+        "required": [
+          "maxActiveExceptions",
+          "maxBackfillLookback",
+          "maxDuration"
+        ],
+        "type": "object"
+      },
+      "TemporaryExceptionQuery": {
+        "description": "The logs the exception applies to. Either a plain query string, read in the query language of the sources that feed the operation (for example a Datadog query), or a typed query predicate object. When the sources feeding the operation use more than one query language, a plain string is refused and the error asks for a typed query. Any predicate a reducer exception accepts is accepted.",
+        "oneOf": [
+          {
+            "type": "string"
+          },
+          {
+            "$ref": "#/components/schemas/EventPredicate"
+          }
+        ]
       },
       "TimeGranularity": {
         "description": "Time-aggregation window and per-metric agg-fn overrides.",
@@ -25885,8 +26159,7 @@
         "description": "Base class of all Triggers",
         "discriminator": {
           "mapping": {
-            "event-predicate": "#/components/schemas/EventPredicateTrigger",
-            "external-source": "#/components/schemas/ExternalSourceTrigger"
+            "event-predicate": "#/components/schemas/EventPredicateTrigger"
           },
           "propertyName": "type"
         },
@@ -25894,9 +26167,6 @@
         "oneOf": [
           {
             "$ref": "#/components/schemas/EventPredicateTrigger"
-          },
-          {
-            "$ref": "#/components/schemas/ExternalSourceTrigger"
           }
         ],
         "properties": {
@@ -25908,7 +26178,7 @@
             "uniqueItems": true
           },
           "duration": {
-            "description": "How long the conditions this trigger activates stay active. A condition expires at the trigger\u0027s time plus this duration. For an event-predicate trigger, that time is the processing time at which it matches an event. For an external-source trigger, it\u0027s the notification\u0027s timestamp. A firing that carries the same variables, with the same values, as the firing that started an active condition doesn\u0027t start another one, whatever its __timestamp: the active condition keeps the later of the two expiries, and its job actions don\u0027t run again. An event-predicate trigger adds __severity to each firing from a log event, so a firing from an event of another severity starts another condition, which runs the job actions again. The rule engine applies a condition\u0027s event actions only to events whose timestamp is before the expiry. Once processing time passes a condition\u0027s expiry, a cleanup retires it. The cleanup runs while the rule engine handles events and notifications, at most once a second, so until it runs, a late event stamped before the expiry still gets the condition\u0027s event actions. A retired condition applies to no event, whatever its timestamp, and the trigger firing after that starts a new condition, which runs its job actions again.",
+            "description": "How long the conditions this trigger activates stay active. A rule engine that follows temporary exceptions on the server sends each firing to the server. The server starts the duration when it admits the firing, by its own clock, and the conditions apply from the rule engine\u0027s first poll after that, so the event that fired the trigger is covered only if that poll comes soon enough. A rule engine that does not follow the server starts the duration at the moment the pipeline handles the event that fires the trigger, as the pipeline\u0027s own clock measures it, and covers that event too. While a condition lasts, the rule engine applies its event actions to every event that matches one of its action rules. It does not apply them at the instant the duration is up or after. The pipeline checks this for every event it handles, and an event\u0027s own timestamp, however far it is from the time the pipeline handles the event, doesn\u0027t change the answer. A firing that carries the same variables, with the same values, as the firing that started an active condition doesn\u0027t start another one, whatever its __timestamp: the active condition keeps the later of the two ends, and its job actions don\u0027t run again. A trigger adds __severity to each firing from a log event, so a firing from an event of another severity starts another condition, which runs the job actions again. The trigger firing after a condition has ended starts a new condition, which runs its job actions again. A zero duration starts its actions but lets no event through.",
             "example": "PT20.345S",
             "format": "ISO-8601",
             "type": "string"
@@ -44919,6 +45189,329 @@
         ]
       }
     },
+    "/v1/jobs/{jobId}/temporary-exceptions": {
+      "get": {
+        "description": "Lists the pipeline\u0027s temporary exceptions, the limits on them and the operations a new exception may name. state\u003dactive (the default) lists every active exception, newest first, in one answer: the limits bound how many there are. state\u003dended lists the ended ones, a page at a time, the one that ended last first; it can be narrowed with source, or with ruleEngineName and triggerId together, and nextCursor, when it is not null, goes in the next request\u0027s cursor for the following page. source, ruleEngineName, triggerId, limit and cursor apply only to state\u003dended and are ignored with state\u003dactive.",
+        "operationId": "listTemporaryExceptions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "jobId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "active (default) lists the active exceptions; ended lists the ended ones, a page at a time",
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "$ref": "#/components/schemas/TemporaryExceptionListState"
+            }
+          },
+          {
+            "description": "With state\u003dended, only the exceptions made by these sources; repeat the parameter for several. Every source when none is given.",
+            "in": "query",
+            "name": "source",
+            "schema": {
+              "items": {
+                "$ref": "#/components/schemas/TemporaryExceptionListSource"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "With state\u003dended, only the exceptions of a trigger on the step of the pipeline with this name, the ruleEngineName of an exception a log triggered; send triggerId with it",
+            "in": "query",
+            "name": "ruleEngineName",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "With state\u003dended, only the exceptions of the trigger with this id; send ruleEngineName with it",
+            "in": "query",
+            "name": "triggerId",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "With state\u003dended, the most exceptions in the page",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "With state\u003dended, the nextCursor of the previous page. It is only good with the same state, source, ruleEngineName and triggerId.",
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemporaryExceptionList"
+                }
+              }
+            },
+            "description": "The temporary exceptions, the pipeline\u0027s limits and its operations"
+          },
+          "400": {
+            "description": "Invalid state, source, limit or cursor; only one of ruleEngineName and triggerId; or a cursor made for other filters"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Pipeline not found"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "List a pipeline\u0027s temporary exceptions",
+        "tags": [
+          "Temporary Exceptions"
+        ]
+      },
+      "post": {
+        "description": "Makes the pipeline\u0027s log reducers emit the logs the query matches raw until the exception runs out, and can re-send the logs the query matched just before now to the pipeline\u0027s vendor sinks. The running pipeline applies a new exception within a few seconds. A request whose operation and query match an active exception moves that exception\u0027s end to the later of the two instead, never past its startsAt plus the policy\u0027s maxDuration, and answers 200. An extension never backfills. A request with only a backfill is recorded as an exception that has already ended, so its startsAt, endsAt and endedAt are the same moment and its endReason is EXPIRED. The request body is at most 64 KiB, and the query at most 32 KiB.",
+        "operationId": "createTemporaryException",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "jobId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTemporaryException"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemporaryException"
+                }
+              }
+            },
+            "description": "An active exception with the same operation and query was extended"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemporaryException"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "description": "Unparsable query, a query string whose language the pipeline\u0027s sources do not settle (send a typed query), an operation the pipeline doesn\u0027t take exceptions for or none when it takes several, a pipeline saved before temporary exceptions were available that has to be updated, a duration or backfill lookback over the pipeline\u0027s limit, or a query over 32 KiB"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Not allowed to edit the pipeline, or, for a backfill, to view pipelines, to read the source dataset and to write to the destination integrations, or the organization allows no temporary exceptions"
+          },
+          "404": {
+            "description": "Pipeline not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemporaryExceptionConflict"
+                }
+              }
+            },
+            "description": "The pipeline already has its maximum number of active exceptions"
+          },
+          "413": {
+            "description": "The request body is over 64 KiB"
+          },
+          "422": {
+            "description": "The body is not valid: it has neither a passthrough nor a backfill, a reason over 500 characters, or a duration, lookback or query that is missing or blank"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Pass a query\u0027s logs through raw for a while",
+        "tags": [
+          "Temporary Exceptions"
+        ]
+      }
+    },
+    "/v1/jobs/{jobId}/temporary-exceptions/{exceptionId}/end": {
+      "post": {
+        "description": "Ends the exception now; the running pipeline stops applying it within a few seconds. The exception keeps its scheduled end in endsAt; its endReason is ENDED, and endedAt and endedBy say when and by whom it was ended. Ending an ended exception changes nothing.",
+        "operationId": "endTemporaryException",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "jobId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "exceptionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemporaryException"
+                }
+              }
+            },
+            "description": "The temporary exception"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Not allowed to edit the pipeline"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "End a temporary exception",
+        "tags": [
+          "Temporary Exceptions"
+        ]
+      }
+    },
+    "/v1/jobs/{jobId}/temporary-exceptions/{exceptionId}/extend": {
+      "post": {
+        "description": "Moves the exception\u0027s end to the requested duration from now, if that is later, but never past its startsAt plus the policy\u0027s maxDuration: a longer extension still succeeds, with its end clamped to that limit. The running pipeline applies the change within a few seconds. An extension never backfills.",
+        "operationId": "extendTemporaryException",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "jobId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "exceptionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtendTemporaryException"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemporaryException"
+                }
+              }
+            },
+            "description": "The temporary exception"
+          },
+          "400": {
+            "description": "A duration over the pipeline\u0027s limit, or an exception that has ended"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Not allowed to edit the pipeline, or the organization allows no temporary exceptions"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "The body has no duration"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Extend a temporary exception",
+        "tags": [
+          "Temporary Exceptions"
+        ]
+      }
+    },
     "/v1/llm-usage/{integrationId}": {
       "get": {
         "operationId": "currentWindow",
@@ -46944,7 +47537,7 @@
     },
     "/v1/service-accounts/{id}": {
       "delete": {
-        "description": "Deletes a service account and immediately revokes all API access using its credentials",
+        "description": "Deletes a service account and revokes all API access using its credentials. If the server could not make sure the credentials stopped working everywhere, the response still succeeds and has the header X-Grepr-Key-Rotation-Warning: PURGE_FAILED: API keys made from the service account may keep working for up to 24 hours.",
         "operationId": "deleteServiceAccount",
         "parameters": [
           {
@@ -46958,7 +47551,19 @@
         ],
         "responses": {
           "204": {
-            "description": "Service account deleted successfully"
+            "description": "Service account deleted successfully",
+            "headers": {
+              "X-Grepr-Key-Rotation-Warning": {
+                "description": "PURGE_FAILED when API keys of the service account may keep working for up to 24 hours; absent otherwise",
+                "schema": {
+                  "enum": [
+                    "PURGE_FAILED"
+                  ],
+                  "type": "string"
+                },
+                "style": "simple"
+              }
+            }
           },
           "401": {
             "description": "Unauthorized"
@@ -47090,6 +47695,55 @@
         ]
       }
     },
+    "/v1/service-accounts/{id}/api-key": {
+      "get": {
+        "description": "Retrieves the service account\u0027s API key, to send in the GREPR-API-KEY header of a request that must run as the service account, such as a webhook that can only send a fixed header. The key holds the account\u0027s secret, so it doesn\u0027t expire. Regenerating the account\u0027s secret or deleting the account revokes it.",
+        "operationId": "getServiceAccountApiKey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GreprApiKey"
+                }
+              }
+            },
+            "description": "API key retrieved successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Service account not found"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Get service account API key",
+        "tags": [
+          "Service Accounts"
+        ]
+      }
+    },
     "/v1/service-accounts/{id}/secret": {
       "get": {
         "description": "Retrieves the OAuth2 client secret for a service account",
@@ -47141,7 +47795,7 @@
     },
     "/v1/service-accounts/{id}/secret/regenerate": {
       "post": {
-        "description": "Generates a new OAuth2 client secret for the service account. The old secret will be invalidated immediately.",
+        "description": "Generates a new OAuth2 client secret for the service account and invalidates the old one. If the server could not make sure the old secret stopped working everywhere, the response still carries the new secret and has the header X-Grepr-Key-Rotation-Warning: PURGE_FAILED: the old secret, and API keys made from it, may keep working for up to 24 hours.",
         "operationId": "regenerateServiceAccountSecret",
         "parameters": [
           {
@@ -47162,7 +47816,19 @@
                 }
               }
             },
-            "description": "Secret regenerated successfully"
+            "description": "Secret regenerated successfully",
+            "headers": {
+              "X-Grepr-Key-Rotation-Warning": {
+                "description": "PURGE_FAILED when the old secret may keep working for up to 24 hours; absent otherwise",
+                "schema": {
+                  "enum": [
+                    "PURGE_FAILED"
+                  ],
+                  "type": "string"
+                },
+                "style": "simple"
+              }
+            }
           },
           "401": {
             "description": "Unauthorized"
@@ -48272,37 +48938,6 @@
         ]
       }
     },
-    "/v1/triggers": {
-      "post": {
-        "operationId": "submitTrigger",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExternalTriggerPayload"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Accepted"
-          },
-          "401": {
-            "description": "API key is invalid"
-          }
-        },
-        "security": [
-          {
-            "grepr-api-key": []
-          }
-        ],
-        "summary": "Submit trigger",
-        "tags": [
-          "External Triggers"
-        ]
-      }
-    },
     "/v1/users": {
       "get": {
         "description": "Get all users in the system.",
@@ -48658,6 +49293,10 @@
       "name": "Jobs"
     },
     {
+      "description": "Time-limited reducer exceptions that pass a query\u0027s logs through raw on a running pipeline",
+      "name": "Temporary Exceptions"
+    },
+    {
       "description": "Manages job templates for reusable pipeline components",
       "name": "Templates"
     },
@@ -48676,10 +49315,6 @@
     {
       "description": "",
       "name": "Status Metrics"
-    },
-    {
-      "description": "",
-      "name": "External Triggers"
     },
     {
       "description": "",
@@ -48791,10 +49426,10 @@
       "name": "Pipelines",
       "tags": [
         "Jobs",
+        "Temporary Exceptions",
         "Templates",
         "Datasets",
         "Status Metrics",
-        "External Triggers",
         "Job Actions",
         "Triggers",
         "Pipeline Anomalies",
