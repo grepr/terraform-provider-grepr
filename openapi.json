@@ -2171,6 +2171,95 @@
         ],
         "type": "object"
       },
+      "AnalyticsCheckResponse": {
+        "description": "What checking an analytics query found, without scanning any data: whether it would run, the range and limits it would run under, and for a builder query the Grepr SQL it runs as. Pass start and end back, without last, to run exactly this range.",
+        "properties": {
+          "autoBucketMillis": {
+            "description": "The width an Auto time window, or $__bucket in Grepr SQL, takes over this range, in milliseconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "datasetId": {
+            "description": "The dataset checked.",
+            "type": "string"
+          },
+          "diagnosticCount": {
+            "description": "How many diagnostics were found, including any not returned.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "diagnostics": {
+            "description": "What is wrong with the query, the first 10, each naming the request field it belongs to and, when known, a fix.",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsDiagnostic"
+            },
+            "type": "array"
+          },
+          "end": {
+            "description": "The range\u0027s end, as the run would read it.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "limitReduced": {
+            "description": "Whether the builder query\u0027s own limit is over maxRows, so the run returns at most maxRows rows.",
+            "type": "boolean"
+          },
+          "maxRows": {
+            "description": "The most rows the run would return.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "scanBudgetBytes": {
+            "description": "The most bytes the run would scan before it stops.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "sql": {
+            "description": "The Grepr SQL a valid builder query runs as. Run it with tables to get the same rows.",
+            "type": "string"
+          },
+          "sqlUnavailableReason": {
+            "description": "Why a valid builder query has no sql. The builder query still runs as it is.",
+            "type": "string"
+          },
+          "start": {
+            "description": "The range\u0027s start, as the run would read it.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "table": {
+            "$ref": "#/components/schemas/DatasetTable"
+          },
+          "tables": {
+            "description": "The tables sql reads, with the builder\u0027s filter kept outside the SQL. Present with sql.",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsToolTable"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "description": "Whether diagnostics were left out.",
+            "type": "boolean"
+          },
+          "valid": {
+            "description": "Whether the query has nothing wrong with it and would run.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "datasetId",
+          "diagnosticCount",
+          "diagnostics",
+          "end",
+          "limitReduced",
+          "maxRows",
+          "scanBudgetBytes",
+          "start",
+          "truncated",
+          "valid"
+        ],
+        "type": "object"
+      },
       "AnalyticsCompletion": {
         "description": "User-facing completion templates for this function.",
         "properties": {
@@ -2194,8 +2283,197 @@
         ],
         "type": "object"
       },
+      "AnalyticsDescribeDataset": {
+        "description": "The datasets you can query, by name.",
+        "properties": {
+          "dataTypes": {
+            "description": "The kinds of data its pipelines write, such as logs, traces and metrics. A hint: a kind not listed may still have data.",
+            "items": {
+              "description": "The kinds of data its pipelines write, such as logs, traces and metrics. A hint: a kind not listed may still have data.",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "id": {
+            "description": "The dataset\u0027s ID.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The dataset\u0027s name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dataTypes",
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "AnalyticsDescribeLimits": {
+        "description": "The limits a query of the dataset runs under.",
+        "properties": {
+          "defaultLast": {
+            "description": "The range a request without one reads.",
+            "example": "1h",
+            "type": "string"
+          },
+          "defaultMaxRows": {
+            "description": "The rows a run returns without maxRows.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "defaultScanBudgetBytes": {
+            "description": "The bytes a run may scan without scanBudgetBytes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxRange": {
+            "description": "The longest range a request may read.",
+            "example": "7d",
+            "type": "string"
+          },
+          "maxRows": {
+            "description": "The largest maxRows.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxScanBudgetBytes": {
+            "description": "The largest scanBudgetBytes, any lower maximum your administrator set included.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "defaultLast",
+          "defaultMaxRows",
+          "defaultScanBudgetBytes",
+          "maxRange",
+          "maxRows",
+          "maxScanBudgetBytes"
+        ],
+        "type": "object"
+      },
+      "AnalyticsDescribeRequest": {
+        "description": "What to describe. Without datasetId: the datasets you can query. With it: its tables and the limits a query runs under; add table for that table\u0027s fields, or section for the functions or the reserved words. Lists come in pages.",
+        "properties": {
+          "datasetId": {
+            "description": "The dataset to describe.",
+            "example": "0abcdefghijkl",
+            "type": "string"
+          },
+          "limit": {
+            "description": "How many entries to return, 1 to 100. Defaults to 25.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "offset": {
+            "description": "How many entries to skip: a previous page\u0027s nextOffset. Defaults to 0.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "prefix": {
+            "description": "Only entries whose name starts with this, ignoring case.",
+            "example": "count",
+            "type": "string"
+          },
+          "section": {
+            "description": "A catalog section to list. With datasetId, and not with table.",
+            "enum": [
+              "functions",
+              "reservedWords"
+            ],
+            "type": "string"
+          },
+          "table": {
+            "$ref": "#/components/schemas/DatasetTable"
+          }
+        },
+        "type": "object"
+      },
+      "AnalyticsDescribeResponse": {
+        "description": "One page of the list asked for: datasets, tables, fields, functions or reserved words, in a stable order. With a dataset, also the limits a query of it runs under. Ask again with offset set to nextOffset for the next page.",
+        "properties": {
+          "datasets": {
+            "description": "The datasets you can query, by name.",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsDescribeDataset"
+            },
+            "type": "array"
+          },
+          "fields": {
+            "description": "The table\u0027s fields a query can name, by name.",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsField"
+            },
+            "type": "array"
+          },
+          "functions": {
+            "description": "The functions Grepr SQL accepts, by name.",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsFunction"
+            },
+            "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/AnalyticsDescribeLimits"
+          },
+          "nextOffset": {
+            "description": "The offset of the next page; absent on the last.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "reservedWords": {
+            "description": "The words an alias can\u0027t be.",
+            "items": {
+              "description": "The words an alias can\u0027t be.",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rowCount": {
+            "description": "How many entries match, on every page.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "tables": {
+            "description": "The dataset\u0027s tables a query can read.",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsDescribeTable"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "description": "Whether entries follow this page.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rowCount",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "AnalyticsDescribeTable": {
+        "description": "The dataset\u0027s tables a query can read.",
+        "properties": {
+          "alias": {
+            "description": "A name to read it by: a Grepr SQL query\u0027s alias in tables, or a builder query\u0027s from.",
+            "type": "string"
+          },
+          "table": {
+            "$ref": "#/components/schemas/DatasetTable"
+          }
+        },
+        "required": [
+          "alias",
+          "table"
+        ],
+        "type": "object"
+      },
       "AnalyticsDiagnostic": {
-        "description": "Request constraints, followed by the first SQL failure when the request is complete, at most one per field. Empty means no draft errors were found; execution still validates the query against its actual table and engine.",
+        "description": "What is wrong with the query, the first 10, each naming the request field it belongs to and, when known, a fix.",
         "properties": {
           "fix": {
             "$ref": "#/components/schemas/AnalyticsDiagnosticFix"
@@ -2206,7 +2484,7 @@
             "type": "string"
           },
           "path": {
-            "description": "Where the rule was broken, as a path into the request: \u0027select\u0027, \u0027select[1].expression\u0027, \u0027select[1].alias\u0027, \u0027groupBy[0]\u0027, \u0027window.size\u0027, \u0027window.slide\u0027, \u0027having\u0027, \u0027orderBy[2].expression\u0027, \u0027sql\u0027, \u0027limit\u0027, \u0027scanBudgetBytes\u0027, \u0027predicate\u0027, or \u0027query\u0027 for a failure that names no single item.",
+            "description": "Where the rule was broken, as a path into the request: \u0027select\u0027, \u0027select[1].expression\u0027, \u0027select[1].alias\u0027, \u0027groupBy[0]\u0027, \u0027window.size\u0027, \u0027window.slide\u0027, \u0027having\u0027, \u0027orderBy[2].expression\u0027, \u0027sql\u0027, \u0027limit\u0027, \u0027scanBudgetBytes\u0027, \u0027predicate\u0027, \u0027dashboardVariables\u0027 for a dashboard widget editor\u0027s variables, or \u0027query\u0027 for a failure that names no single item.",
             "example": "select[1].alias",
             "type": "string"
           },
@@ -2267,8 +2545,11 @@
         "type": "object"
       },
       "AnalyticsDraftRequest": {
-        "description": "An analytics query as it stands while it is being written. A builder query\u0027s table is logs_raw, the default, or metrics_points, and the query is checked against that table\u0027s columns.",
+        "description": "An analytics query as it stands while it is being written. A builder query\u0027s table is logs_raw (the default), events_raw, spans_raw, metrics_points, or metrics_series, and the query is checked against that table\u0027s columns.",
         "properties": {
+          "dashboardVariables": {
+            "$ref": "#/components/schemas/DashboardVariableContext"
+          },
           "datasetId": {
             "description": "Dataset a builder query reads. Supplying it checks the scan budget against that dataset\u0027s ceiling and requires VIEW permission on it. A Grepr SQL query names its own dataset, which this must match when given.",
             "type": "string"
@@ -2294,12 +2575,32 @@
       },
       "AnalyticsDraftResponse": {
         "properties": {
+          "autoBucketMillis": {
+            "description": "The bucket width, in milliseconds, that Auto takes for the draft\u0027s time range: a builder query\u0027s Auto window, or $__bucket in Grepr SQL. A builder query over metric series takes a day. Null when the draft has no time range yet.",
+            "example": 300000,
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "boundQuery": {
+            "$ref": "#/components/schemas/AnalyticsQuery"
+          },
           "diagnostics": {
             "description": "Request constraints, followed by the first SQL failure when the request is complete, at most one per field. Empty means no draft errors were found; execution still validates the query against its actual table and engine.",
             "items": {
               "$ref": "#/components/schemas/AnalyticsDiagnostic"
             },
             "type": "array"
+          },
+          "sql": {
+            "description": "The Grepr SQL a builder query runs as, for a builder draft with no diagnostics: the text to open in SQL mode over the same table, filter, range and limit. Null for a Grepr SQL draft, a draft with diagnostics, or a builder query that can\u0027t be written as SQL yet, which sqlUnavailableReason then explains.",
+            "nullable": true,
+            "type": "string"
+          },
+          "sqlUnavailableReason": {
+            "description": "Why a builder draft with no diagnostics has no sql, in a sentence to show the user. Null otherwise.",
+            "nullable": true,
+            "type": "string"
           }
         },
         "required": [
@@ -2361,6 +2662,7 @@
         "type": "object"
       },
       "AnalyticsFunction": {
+        "description": "The functions Grepr SQL accepts, by name.",
         "properties": {
           "aggregate": {
             "type": "boolean"
@@ -2555,6 +2857,11 @@
             "description": "Whether every GROUP BY entry names a selected column.",
             "type": "boolean"
           },
+          "bucketMillis": {
+            "description": "The time bucket\u0027s width in milliseconds when it is fixed: a FLOOR to a unit up to a week, or a TIME_BUCKET. Null with no time column, or a month, quarter or year.",
+            "format": "int64",
+            "type": "integer"
+          },
           "keys": {
             "description": "The other GROUP BY keys\u0027 columns, in GROUP BY order.",
             "items": {
@@ -2564,11 +2871,11 @@
             "type": "array"
           },
           "time": {
-            "description": "The column of the first GROUP BY key that buckets a time, FLOOR(ts TO unit); null when none does.",
+            "description": "The column of the first GROUP BY key that buckets a time, FLOOR(ts TO unit) or TIME_BUCKET(interval, ts); null when none does.",
             "type": "string"
           },
           "unit": {
-            "description": "The time bucket\u0027s unit; null with no time column.",
+            "description": "The unit of a FLOOR(ts TO unit) bucket; null with no time column or a TIME_BUCKET.",
             "enum": [
               "SECOND",
               "MINUTE",
@@ -2617,6 +2924,128 @@
         },
         "required": [
           "kinds"
+        ],
+        "type": "object"
+      },
+      "AnalyticsRunResponse": {
+        "description": "One run\u0027s rows, each an array in the order of columns, and how the run ended. Read summary before using the rows: they are the whole answer only when jobState is FINISHED and truncated is false.",
+        "properties": {
+          "bucketMillis": {
+            "description": "A builder query\u0027s time window step, in milliseconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "columns": {
+            "description": "The result\u0027s column names, in order; empty when the run returned no result.",
+            "items": {
+              "description": "The result\u0027s column names, in order; empty when the run returned no result.",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "resultShape": {
+            "$ref": "#/components/schemas/AnalyticsResultShape"
+          },
+          "rows": {
+            "description": "The rows, each an array of values in the order of columns.",
+            "items": {
+              "items": {},
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/AnalyticsRunSummary"
+          }
+        },
+        "required": [
+          "columns",
+          "rows",
+          "summary"
+        ],
+        "type": "object"
+      },
+      "AnalyticsRunSummary": {
+        "description": "How a run ended and what it ran under. Only jobState FINISHED with truncated false means the rows are the whole answer.",
+        "properties": {
+          "bytesScanned": {
+            "description": "The bytes the engine last reported the run scanned; absent when it reported none.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "end": {
+            "description": "The range\u0027s end.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "jobState": {
+            "description": "How the run ended. FINISHED means it read to the end or stopped at a limit (see truncated); SCANNED_MAX means it reached its scan budget.",
+            "enum": [
+              "FINISHED",
+              "SCANNED_MAX",
+              "TIMED_OUT",
+              "CANCELLED",
+              "FAILED",
+              "UNKNOWN",
+              "QUERY_TOO_LARGE",
+              "RESOURCES_EXHAUSTED"
+            ],
+            "type": "string"
+          },
+          "limitReduced": {
+            "description": "Whether the builder query\u0027s own limit was over maxRows, so the run returned at most maxRows rows.",
+            "type": "boolean"
+          },
+          "maxRows": {
+            "description": "The most rows the run could return.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "message": {
+            "description": "What happened and what to try next; absent when the rows are complete.",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why a run\u0027s rows are incomplete. ROW_LIMIT and RESPONSE_BYTES: the query finished, and rows past maxRows or past the response size were left out. SCANNED_MAX: the run reached its scan budget. TIMED_OUT: the run reached its time limit. CANCELLED: the run was stopped. FAILED: the engine refused or failed the query.",
+            "enum": [
+              "ROW_LIMIT",
+              "RESPONSE_BYTES",
+              "SCANNED_MAX",
+              "TIMED_OUT",
+              "CANCELLED",
+              "FAILED"
+            ],
+            "type": "string"
+          },
+          "rowCount": {
+            "description": "The rows returned.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "scanBudgetBytes": {
+            "description": "The most bytes the run could scan.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "start": {
+            "description": "The range\u0027s start.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "truncated": {
+            "description": "Whether rows are missing from the answer. False only when the run finished and every row was returned.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "end",
+          "jobState",
+          "limitReduced",
+          "maxRows",
+          "rowCount",
+          "scanBudgetBytes",
+          "start",
+          "truncated"
         ],
         "type": "object"
       },
@@ -2700,9 +3129,8 @@
             "type": "string"
           },
           "size": {
-            "description": "Window length as an ISO-8601 duration, a whole number of milliseconds.",
-            "example": "PT20.345S",
-            "format": "ISO-8601",
+            "description": "Window length as an ISO-8601 duration, a whole number of milliseconds, or \u0027auto\u0027 to follow the query\u0027s range. Auto picks the smallest of 1m, 5m, 15m, 1h, 3h, 12h and 1d giving at most 500 windows, and takes a TUMBLING window only.",
+            "example": "PT5M",
             "type": "string"
           },
           "slide": {
@@ -2724,6 +3152,90 @@
         "required": [
           "kind",
           "size"
+        ],
+        "type": "object"
+      },
+      "AnalyticsToolRequest": {
+        "description": "One analytics query over one dataset: exactly one of sql or builder, a range, and the rows and bytes it may use. The range is last, or start and end, or a builder\u0027s own start and end; with none, the last hour. The range may span at most 7 days.",
+        "properties": {
+          "builder": {
+            "additionalProperties": true,
+            "description": "A builder query, as the Analyze explorer writes it: the fields of a structured-analytics-query. Its from names the table the request\u0027s table binds. Its start, end and limit may be left out.",
+            "type": "object"
+          },
+          "datasetId": {
+            "description": "The dataset the query reads.",
+            "example": "0abcdefghijkl",
+            "type": "string"
+          },
+          "end": {
+            "description": "The range\u0027s end, a UTC instant. With start, and not with last.",
+            "example": "2026-12-19T12:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "last": {
+            "description": "How far back from now the range starts, in whole minutes, hours or days: 15m, 6h, 7d. Not with start and end.",
+            "example": "6h",
+            "type": "string"
+          },
+          "maxRows": {
+            "description": "The most rows the run returns, 1 to 1000. Defaults to 100.",
+            "example": 100,
+            "format": "int32",
+            "type": "integer"
+          },
+          "scanBudgetBytes": {
+            "description": "The most bytes the run may scan before it stops, up to 1 TiB and any lower maximum your administrator set. Defaults to 100 GiB.",
+            "example": 107374182400,
+            "format": "int64",
+            "type": "integer"
+          },
+          "sql": {
+            "description": "A Grepr SQL query. Without tables, it reads logs_raw as logs, every row of the range.",
+            "example": "SELECT COUNT(*) AS n FROM logs",
+            "type": "string"
+          },
+          "start": {
+            "description": "The range\u0027s start, a UTC instant. With end, and not with last.",
+            "example": "2026-12-19T06:00:00Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "table": {
+            "$ref": "#/components/schemas/DatasetTable"
+          },
+          "tables": {
+            "description": "The tables a Grepr SQL query reads, 1 to 4, each under its alias. Only with sql.",
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsToolTable"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "datasetId"
+        ],
+        "type": "object"
+      },
+      "AnalyticsToolTable": {
+        "description": "A table of the request\u0027s dataset that a Grepr SQL query reads, under the alias its SQL names it by.",
+        "properties": {
+          "alias": {
+            "description": "The name the SQL reads the table by.",
+            "example": "logs",
+            "type": "string"
+          },
+          "filter": {
+            "$ref": "#/components/schemas/EventPredicate"
+          },
+          "table": {
+            "$ref": "#/components/schemas/DatasetTable"
+          }
+        },
+        "required": [
+          "alias",
+          "table"
         ],
         "type": "object"
       },
@@ -3979,22 +4491,52 @@
           },
           "pointsDelivered": {
             "additionalProperties": {
-              "description": "A metrics backfill\u0027s points in the requests each vendor accepted, by vendor integration id. A point counts once for its accepted request, however many times that request was retried. A point the backfill read twice, for one series and timestamp, counts twice in pointsRead and once or twice here: once when the later copy replaced the earlier one before it was sent. So a finished backfill can show fewer points delivered than read with no failed request. Counts sampled while the backfill sends can disagree, such as more delivered than read, or an accepted request without its points; such a sample leaves out pointsDelivered and requestsSucceeded rather than show them. While the backfill runs, a later sample shows them again; once it was cancelled, the sample kept then is its last, so they stay out.",
+              "description": "A metrics backfill\u0027s points in the requests each vendor accepted, by vendor integration id. A point counts once for its accepted request, however many times that request was retried; a distribution\u0027s point once the request carrying its last part was accepted. A point the backfill read twice, for one series and timestamp, counts twice in pointsRead and once or twice here: once when the later copy replaced the earlier one before it was sent. So a finished backfill can show fewer points delivered than read with no failed request. Counts sampled while the backfill sends can disagree, such as more delivered than read, or an accepted request without its points; such a sample leaves out pointsDelivered and requestsSucceeded rather than show them. While the backfill runs, a later sample shows them again; once it was cancelled, the sample kept then is its last, so they stay out.",
               "format": "int64",
               "type": "integer"
             },
             "default": {},
-            "description": "A metrics backfill\u0027s points in the requests each vendor accepted, by vendor integration id. A point counts once for its accepted request, however many times that request was retried. A point the backfill read twice, for one series and timestamp, counts twice in pointsRead and once or twice here: once when the later copy replaced the earlier one before it was sent. So a finished backfill can show fewer points delivered than read with no failed request. Counts sampled while the backfill sends can disagree, such as more delivered than read, or an accepted request without its points; such a sample leaves out pointsDelivered and requestsSucceeded rather than show them. While the backfill runs, a later sample shows them again; once it was cancelled, the sample kept then is its last, so they stay out.",
+            "description": "A metrics backfill\u0027s points in the requests each vendor accepted, by vendor integration id. A point counts once for its accepted request, however many times that request was retried; a distribution\u0027s point once the request carrying its last part was accepted. A point the backfill read twice, for one series and timestamp, counts twice in pointsRead and once or twice here: once when the later copy replaced the earlier one before it was sent. So a finished backfill can show fewer points delivered than read with no failed request. Counts sampled while the backfill sends can disagree, such as more delivered than read, or an accepted request without its points; such a sample leaves out pointsDelivered and requestsSucceeded rather than show them. While the backfill runs, a later sample shows them again; once it was cancelled, the sample kept then is its last, so they stay out.",
+            "type": "object"
+          },
+          "pointsExpired": {
+            "additionalProperties": {
+              "description": "A metrics backfill\u0027s distribution points each vendor\u0027s sink didn\u0027t send because they were over an hour old when their turn to send came, by vendor integration id. Datadog takes no distribution point older than an hour.",
+              "format": "int64",
+              "type": "integer"
+            },
+            "default": {},
+            "description": "A metrics backfill\u0027s distribution points each vendor\u0027s sink didn\u0027t send because they were over an hour old when their turn to send came, by vendor integration id. Datadog takes no distribution point older than an hour.",
+            "type": "object"
+          },
+          "pointsMissingBins": {
+            "additionalProperties": {
+              "description": "A metrics backfill\u0027s distribution points each vendor\u0027s sink didn\u0027t send because the lake kept no sketch bins for them, by vendor integration id.",
+              "format": "int64",
+              "type": "integer"
+            },
+            "default": {},
+            "description": "A metrics backfill\u0027s distribution points each vendor\u0027s sink didn\u0027t send because the lake kept no sketch bins for them, by vendor integration id.",
             "type": "object"
           },
           "pointsRead": {
             "additionalProperties": {
-              "description": "A metrics backfill\u0027s points each vendor\u0027s sink queued to send, by vendor integration id: the points it read, less distributions, which a backfill doesn\u0027t send, and points older than the sink\u0027s late-data limit. A vendor appears once its sink starts. Like every count of a metrics backfill, it is the job\u0027s latest attempt\u0027s, so if the job restarts its counts start again. For a backfill that failed, it is what the sink had counted when it failed, so a request a vendor accepted just then may be missing. For one that was cancelled, it is the last count the job reported before the cancel, which can be some seconds of sending behind its sinks, and is left out when the sink had only just started.",
+              "description": "A metrics backfill\u0027s points each vendor\u0027s sink read, by vendor integration id: a distribution\u0027s point once, however many requests it went in. Each distribution point read ends as one of delivered, expired, missing bins or unconfirmed. A vendor appears once its sink starts. Like every count of a metrics backfill, it is the job\u0027s latest attempt\u0027s, so if the job restarts its counts start again. For a backfill that failed, it is what the sink had counted when it failed, so a request a vendor accepted just then may be missing. For one that was cancelled, it is the last count the job reported before the cancel, which can be some seconds of sending behind its sinks, and is left out when the sink had only just started.",
               "format": "int64",
               "type": "integer"
             },
             "default": {},
-            "description": "A metrics backfill\u0027s points each vendor\u0027s sink queued to send, by vendor integration id: the points it read, less distributions, which a backfill doesn\u0027t send, and points older than the sink\u0027s late-data limit. A vendor appears once its sink starts. Like every count of a metrics backfill, it is the job\u0027s latest attempt\u0027s, so if the job restarts its counts start again. For a backfill that failed, it is what the sink had counted when it failed, so a request a vendor accepted just then may be missing. For one that was cancelled, it is the last count the job reported before the cancel, which can be some seconds of sending behind its sinks, and is left out when the sink had only just started.",
+            "description": "A metrics backfill\u0027s points each vendor\u0027s sink read, by vendor integration id: a distribution\u0027s point once, however many requests it went in. Each distribution point read ends as one of delivered, expired, missing bins or unconfirmed. A vendor appears once its sink starts. Like every count of a metrics backfill, it is the job\u0027s latest attempt\u0027s, so if the job restarts its counts start again. For a backfill that failed, it is what the sink had counted when it failed, so a request a vendor accepted just then may be missing. For one that was cancelled, it is the last count the job reported before the cancel, which can be some seconds of sending behind its sinks, and is left out when the sink had only just started.",
+            "type": "object"
+          },
+          "pointsUnconfirmed": {
+            "additionalProperties": {
+              "description": "A metrics backfill\u0027s distribution points whose request ended with no answer, a timeout or a server error, by vendor integration id. The vendor may have taken them, and it adds every sketch it takes, so the backfill didn\u0027t send them again.",
+              "format": "int64",
+              "type": "integer"
+            },
+            "default": {},
+            "description": "A metrics backfill\u0027s distribution points whose request ended with no answer, a timeout or a server error, by vendor integration id. The vendor may have taken them, and it adds every sketch it takes, so the backfill didn\u0027t send them again.",
             "type": "object"
           },
           "requestsFailed": {
@@ -5866,6 +6408,428 @@
         ],
         "type": "object"
       },
+      "DashboardContent": {
+        "description": "Grepr dashboard JSON content.",
+        "properties": {
+          "defaultRange": {
+            "$ref": "#/components/schemas/DashboardRange"
+          },
+          "formatVersion": {
+            "description": "Dashboard content schema version (must be 1).",
+            "example": 1,
+            "format": "int32",
+            "type": "integer"
+          },
+          "variables": {
+            "description": "Template variables viewers choose values for (at most 10). Omitted means none. A variable a widget refers to can\u0027t be removed or renamed until the widget stops referring to it.",
+            "items": {
+              "$ref": "#/components/schemas/DashboardVariable"
+            },
+            "type": "array"
+          },
+          "widgets": {
+            "description": "Widgets on the dashboard (at most 50).",
+            "items": {
+              "$ref": "#/components/schemas/DashboardWidget"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "defaultRange",
+          "formatVersion",
+          "widgets"
+        ],
+        "type": "object"
+      },
+      "DashboardErrorResponse": {
+        "description": "Error body returned by dashboard API endpoints.",
+        "properties": {
+          "code": {
+            "description": "HTTP status code.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "field": {
+            "description": "The request field the error is about, when it is one: variables.\u003cname\u003e for a variable\u0027s value the dashboard refused.",
+            "example": "variables.__threshold",
+            "type": "string"
+          },
+          "message": {
+            "description": "Safe user-facing error message.",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Stable machine-readable reason code for dashboard API errors.",
+            "enum": [
+              "INVALID_REQUEST",
+              "DASHBOARD_ACCESS_DENIED",
+              "DATASET_ACCESS_DENIED",
+              "DASHBOARD_NOT_FOUND",
+              "WIDGET_NOT_FOUND",
+              "VERSION_CONFLICT",
+              "DATASET_NOT_FOUND",
+              "METRICS_DISABLED",
+              "QUERY_FAILED",
+              "RESULT_TOO_LARGE",
+              "SERVER_BUSY",
+              "UNKEPT_RESULT_REMOTE"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "DashboardRange": {
+        "description": "A dashboard time range: a relative/calendar preset or a fixed [from, to] interval.",
+        "discriminator": {
+          "mapping": {
+            "fixed": "#/components/schemas/FixedDashboardRange",
+            "relative": "#/components/schemas/RelativeDashboardRange"
+          },
+          "propertyName": "type"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/RelativeDashboardRange"
+          },
+          {
+            "$ref": "#/components/schemas/FixedDashboardRange"
+          }
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object"
+      },
+      "DashboardRead": {
+        "description": "A dashboard and its content.",
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/DashboardContent"
+          },
+          "createdAt": {
+            "description": "When the dashboard was created.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/UserRef"
+          },
+          "description": {
+            "description": "Dashboard description (empty string when none).",
+            "type": "string"
+          },
+          "id": {
+            "description": "Dashboard ID.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Dashboard name.",
+            "type": "string"
+          },
+          "organizationId": {
+            "description": "Owning organization ID.",
+            "type": "string"
+          },
+          "teamIds": {
+            "description": "Owning team IDs.",
+            "items": {
+              "description": "Owning team IDs.",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {
+            "description": "When this version was saved.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "$ref": "#/components/schemas/UserRef"
+          },
+          "usedVariables": {
+            "additionalProperties": {
+              "description": "Read-only. Names of the variables each widget uses, in its filters or its Grepr SQL, keyed by widget ID. A widget that uses none is omitted. Changing a variable\u0027s value changes only these widgets\u0027 results.",
+              "example": {
+                "w-errors": [
+                  "__env",
+                  "__service"
+                ]
+              },
+              "items": {
+                "description": "Read-only. Names of the variables each widget uses, in its filters or its Grepr SQL, keyed by widget ID. A widget that uses none is omitted. Changing a variable\u0027s value changes only these widgets\u0027 results.",
+                "example": "{\"w-errors\":[\"__env\",\"__service\"]}",
+                "readOnly": true,
+                "type": "string"
+              },
+              "readOnly": true,
+              "type": "array"
+            },
+            "description": "Read-only. Names of the variables each widget uses, in its filters or its Grepr SQL, keyed by widget ID. A widget that uses none is omitted. Changing a variable\u0027s value changes only these widgets\u0027 results.",
+            "example": {
+              "w-errors": [
+                "__env",
+                "__service"
+              ]
+            },
+            "readOnly": true,
+            "type": "object"
+          },
+          "variableValues": {
+            "additionalProperties": {
+              "description": "Read-only. The only values a variable can take, by name, for a variable some widget uses on a log\u0027s status or level: the log levels. Offer these and All. A variable that can take any value is omitted.",
+              "example": {
+                "__level": [
+                  "trace",
+                  "debug",
+                  "info",
+                  "warn",
+                  "error",
+                  "fatal"
+                ]
+              },
+              "items": {
+                "description": "Read-only. The only values a variable can take, by name, for a variable some widget uses on a log\u0027s status or level: the log levels. Offer these and All. A variable that can take any value is omitted.",
+                "example": "{\"__level\":[\"trace\",\"debug\",\"info\",\"warn\",\"error\",\"fatal\"]}",
+                "readOnly": true,
+                "type": "string"
+              },
+              "readOnly": true,
+              "type": "array"
+            },
+            "description": "Read-only. The only values a variable can take, by name, for a variable some widget uses on a log\u0027s status or level: the log levels. Offer these and All. A variable that can take any value is omitted.",
+            "example": {
+              "__level": [
+                "trace",
+                "debug",
+                "info",
+                "warn",
+                "error",
+                "fatal"
+              ]
+            },
+            "readOnly": true,
+            "type": "object"
+          },
+          "version": {
+            "description": "Version number (1 on create, incremented on each save or restore).",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "content",
+          "createdAt",
+          "createdBy",
+          "description",
+          "id",
+          "name",
+          "organizationId",
+          "teamIds",
+          "updatedAt",
+          "updatedBy",
+          "version"
+        ],
+        "type": "object"
+      },
+      "DashboardSummary": {
+        "description": "Dashboard list summary without widget definitions.",
+        "properties": {
+          "description": {
+            "description": "Dashboard description (empty string when none).",
+            "type": "string"
+          },
+          "id": {
+            "description": "Dashboard ID.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Dashboard name.",
+            "type": "string"
+          },
+          "teamIds": {
+            "description": "Owning team IDs.",
+            "items": {
+              "description": "Owning team IDs.",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {
+            "description": "When the dashboard was last saved.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "$ref": "#/components/schemas/UserRef"
+          },
+          "widgetCount": {
+            "description": "Number of widgets in the dashboard.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "description",
+          "id",
+          "name",
+          "teamIds",
+          "updatedAt",
+          "updatedBy",
+          "widgetCount"
+        ],
+        "type": "object"
+      },
+      "DashboardVariable": {
+        "description": "A dashboard template variable. Widgets use it by name as a value in a builder filter (service:__service, @duration_ms:\u003e__threshold) or in Grepr SQL (servicename \u003d __service). A viewer picks one value, or All, which is *: the field is present.",
+        "properties": {
+          "name": {
+            "description": "Variable name, as widgets write it: __, a lowercase letter, then up to 31 lowercase letters, digits or underscores. Unique within the dashboard.",
+            "example": "__service",
+            "type": "string"
+          },
+          "suggestions": {
+            "description": "Values offered in the variable\u0027s dropdown (at most 50, each 1-128 UTF-8 bytes; * is All). Visible to everyone who can read the dashboard. A viewer may also enter any other value its uses can take.",
+            "example": [
+              "checkout",
+              "api"
+            ],
+            "items": {
+              "description": "Values offered in the variable\u0027s dropdown (at most 50, each 1-128 UTF-8 bytes; * is All). Visible to everyone who can read the dashboard. A viewer may also enter any other value its uses can take.",
+              "example": "[\"checkout\",\"api\"]",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "DashboardVariableContext": {
+        "description": "Dashboard variables for checking a widget\u0027s draft: the definitions being edited and the chosen values the preview runs with. Send it from a dashboard\u0027s widget editor even with no definitions, so a __name the dashboard doesn\u0027t define is reported.",
+        "properties": {
+          "choices": {
+            "additionalProperties": {
+              "description": "Chosen value per variable name. An omitted variable, or *, means All. A value its uses can\u0027t take is reported at dashboardVariables.choices.\u003cname\u003e.",
+              "example": "{\"__service\":\"checkout\"}",
+              "type": "string"
+            },
+            "description": "Chosen value per variable name. An omitted variable, or *, means All. A value its uses can\u0027t take is reported at dashboardVariables.choices.\u003cname\u003e.",
+            "example": {
+              "__service": "checkout"
+            },
+            "type": "object"
+          },
+          "variables": {
+            "description": "Variable definitions, as in DashboardContent.variables. Omitted means none.",
+            "items": {
+              "$ref": "#/components/schemas/DashboardVariable"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "DashboardVersionSummary": {
+        "description": "Summary of a saved dashboard version.",
+        "properties": {
+          "savedAt": {
+            "description": "When this version was saved.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "savedBy": {
+            "$ref": "#/components/schemas/UserRef"
+          },
+          "version": {
+            "description": "Version number.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "savedAt",
+          "savedBy",
+          "version"
+        ],
+        "type": "object"
+      },
+      "DashboardWidget": {
+        "description": "One widget on a dashboard.",
+        "properties": {
+          "id": {
+            "description": "Stable widget ID unique within the dashboard (1-128 non-blank characters).",
+            "type": "string"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/WidgetLayout"
+          },
+          "query": {
+            "additionalProperties": true,
+            "description": "Opaque Analyze query model opened by the widget editor (JSON object, at most 256 KB).",
+            "type": "object"
+          },
+          "run": {
+            "$ref": "#/components/schemas/AnalyticsSource"
+          },
+          "title": {
+            "description": "Widget display title (0-200 characters).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "layout",
+          "query",
+          "run",
+          "title"
+        ],
+        "type": "object"
+      },
+      "DashboardWrite": {
+        "description": "Payload for creating or replacing a dashboard.",
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/DashboardContent"
+          },
+          "description": {
+            "description": "Optional dashboard description (at most 2,000 characters; defaults to \u0027\u0027).",
+            "type": "string"
+          },
+          "name": {
+            "description": "Dashboard name (1-200 non-blank characters).",
+            "type": "string"
+          },
+          "teamIds": {
+            "description": "Owning team IDs in the caller\u0027s organization.",
+            "items": {
+              "description": "Owning team IDs in the caller\u0027s organization.",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "content",
+          "name",
+          "teamIds"
+        ],
+        "type": "object"
+      },
       "Data": {
         "discriminator": {
           "propertyName": "resultType"
@@ -7363,6 +8327,19 @@
       "EventRecord": {
         "description": "A streaming event record. Records are newline-separated as per the chunked output standard. Each record will contain a \u0027state\u0027 field and potentially a \u0027data\u0027 field. When the state is \u0027RUNNING\u0027, the \u0027data\u0027 field will be valid. In all other states, the \u0027data\u0027 field will be null.",
         "properties": {
+          "bucketMillis": {
+            "description": "How far apart a builder run\u0027s time windows start, in milliseconds: the size an Auto window took for the run\u0027s range, a fixed window\u0027s size, or a sliding window\u0027s slide. Sent with columns, on the same record. Null for a run without a window, for a Grepr SQL run, whose resultShape says its bucket, and on every other record.",
+            "example": 300000,
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "bytesScanned": {
+            "description": "How many bytes an analytics run read, as its query engine last reported: Athena\u0027s data scanned, or Trino\u0027s processed input. The two engines measure differently. Set on the terminal record, where a run that didn\u0027t finish may report a partial count. Null when the engine gave no reading, and on every other record.",
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
           "columns": {
             "description": "An analytics run\u0027s result column names, in the query\u0027s order. Sent once: on the first row\u0027s record, or on the terminal record when there are no rows. Null on every other record.",
             "items": {
@@ -7400,6 +8377,18 @@
           },
           "resultShape": {
             "$ref": "#/components/schemas/AnalyticsResultShape"
+          },
+          "rowCount": {
+            "description": "How many rows an analytics run delivered. Set on the analytics terminal record only; null on every other record and on other jobs\u0027 streams.",
+            "example": 42,
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "Whether an analytics run\u0027s rows are incomplete. Set on the analytics terminal record only: true when the run didn\u0027t finish, false only when it is known to have delivered every row, and null when that isn\u0027t known.",
+            "nullable": true,
+            "type": "boolean"
           }
         },
         "required": [
@@ -7672,6 +8661,33 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "FixedDashboardRange": {
+        "description": "A fixed dashboard time range with absolute start and end instants.",
+        "properties": {
+          "from": {
+            "description": "Start of the fixed time range (ISO-8601 instant).",
+            "format": "date-time",
+            "type": "string"
+          },
+          "to": {
+            "description": "End of the fixed time range (ISO-8601 instant). Must be after \u0027from\u0027.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "fixed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "type"
+        ],
         "type": "object"
       },
       "FrontendConfig": {
@@ -17310,6 +18326,7 @@
                 "CHAT_TOOL_DETAILS",
                 "METRICS_PIPELINES",
                 "AGENT_TEMPLATES",
+                "SEARCH_ANALYZE_DASHBOARDS",
                 "UNKNOWN"
               ],
               "type": "string"
@@ -18493,6 +19510,11 @@
             "format": "int32",
             "minimum": 1,
             "type": "integer"
+          },
+          "minDashboardRefreshMinutes": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
           }
         },
         "type": "object"
@@ -19476,6 +20498,74 @@
           "Sources"
         ]
       },
+      "RefreshRequest": {
+        "description": "Version-checked time range to refresh a dashboard widget over.",
+        "properties": {
+          "expectedVersion": {
+            "description": "DashboardRead.version currently loaded by the caller; returns 409 VERSION_CONFLICT if the dashboard changed.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "full": {
+            "description": "MANUAL only: reread the whole time range instead of only the time that changed since the last snapshot, so rows that arrived late are counted. Ignored for AUTO.",
+            "type": "boolean"
+          },
+          "mode": {
+            "description": "How a dashboard widget refresh was initiated.",
+            "enum": [
+              "AUTO",
+              "MANUAL"
+            ],
+            "type": "string"
+          },
+          "range": {
+            "$ref": "#/components/schemas/DashboardRange"
+          },
+          "variables": {
+            "additionalProperties": {
+              "description": "Chosen value per dashboard variable name. An omitted variable, or *, means All. A name the dashboard doesn\u0027t define, an empty value, a value over 128 UTF-8 bytes, or a value its uses can\u0027t take (not a number where it\u0027s compared, not a log level on status) is a 400 whose field is variables.\u003cname\u003e. expectedVersion is checked first, so a stale page gets a 409 and reloads.",
+              "example": "{\"__service\":\"checkout\"}",
+              "type": "string"
+            },
+            "description": "Chosen value per dashboard variable name. An omitted variable, or *, means All. A name the dashboard doesn\u0027t define, an empty value, a value over 128 UTF-8 bytes, or a value its uses can\u0027t take (not a number where it\u0027s compared, not a log level on status) is a 400 whose field is variables.\u003cname\u003e. expectedVersion is checked first, so a stale page gets a 409 and reloads.",
+            "example": {
+              "__service": "checkout"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "range"
+        ],
+        "type": "object"
+      },
+      "RelativeDashboardRange": {
+        "description": "A rolling duration or calendar preset range resolved by the server.",
+        "properties": {
+          "preset": {
+            "description": "Preset shorthand such as \u002715m\u0027, \u00271h\u0027, \u00276h\u0027, \u00271d\u0027, \u00277d\u0027, \u00272w\u0027, \u00271mo\u0027, \u00271y\u0027, \u0027today\u0027, or \u0027yesterday\u0027.",
+            "example": "1h",
+            "type": "string"
+          },
+          "timeZone": {
+            "description": "IANA time zone for calendar presets such as \u0027today\u0027 and \u0027yesterday\u0027. Defaults to UTC when omitted; ignored for rolling duration presets.",
+            "example": "America/Los_Angeles",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "relative"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "preset",
+          "type"
+        ],
+        "type": "object"
+      },
       "RemoveKeyAttributeAction": {
         "properties": {
           "order": {
@@ -19595,7 +20685,8 @@
               "SERVICE_ACCOUNT",
               "ORGANIZATION",
               "BILLING",
-              "ISSUE"
+              "ISSUE",
+              "DASHBOARD"
             ],
             "example": "INTEGRATION",
             "type": "string"
@@ -20761,6 +21852,36 @@
           "type": "slack-mcp"
         }
       },
+      "SnapshotsRequest": {
+        "description": "Version-checked time range to look up cached widget snapshots for.",
+        "properties": {
+          "expectedVersion": {
+            "description": "DashboardRead.version currently loaded by the caller; returns 409 VERSION_CONFLICT if the dashboard changed.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "range": {
+            "$ref": "#/components/schemas/DashboardRange"
+          },
+          "variables": {
+            "additionalProperties": {
+              "description": "Chosen value per dashboard variable name. An omitted variable, or *, means All. A name the dashboard doesn\u0027t define, an empty value, a value over 128 UTF-8 bytes, or a value its uses can\u0027t take (not a number where it\u0027s compared, not a log level on status) is a 400 whose field is variables.\u003cname\u003e. expectedVersion is checked first, so a stale page gets a 409 and reloads.",
+              "example": "{\"__service\":\"checkout\"}",
+              "type": "string"
+            },
+            "description": "Chosen value per dashboard variable name. An omitted variable, or *, means All. A name the dashboard doesn\u0027t define, an empty value, a value over 128 UTF-8 bytes, or a value its uses can\u0027t take (not a number where it\u0027s compared, not a log level on status) is a 400 whose field is variables.\u003cname\u003e. expectedVersion is checked first, so a stale page gets a 409 and reloads.",
+            "example": {
+              "__service": "checkout"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "expectedVersion",
+          "range"
+        ],
+        "type": "object"
+      },
       "SocialUserInfo": {
         "properties": {
           "idToken": {
@@ -21722,6 +22843,14 @@
             "maxItems": 4,
             "minItems": 1,
             "type": "array"
+          },
+          "variables": {
+            "additionalProperties": {
+              "description": "A dashboard\u0027s variable values, each by its __name: bound in the query\u0027s WHERE tests and in its tables\u0027 filters. Each is one string of 1 to 128 UTF-8 bytes; * is All. Left out for none.",
+              "type": "string"
+            },
+            "description": "A dashboard\u0027s variable values, each by its __name: bound in the query\u0027s WHERE tests and in its tables\u0027 filters. Each is one string of 1 to 128 UTF-8 bytes; * is All. Left out for none.",
+            "type": "object"
           }
         },
         "required": [
@@ -25288,6 +26417,24 @@
         },
         "type": "object"
       },
+      "UserRef": {
+        "description": "Identity and display name of a user recorded at write time.",
+        "properties": {
+          "id": {
+            "description": "Principal ID.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Display name recorded at write time from the caller\u0027s token (full name, email, or ID).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
       "UsersListInfos": {
         "properties": {
           "limit": {
@@ -25904,6 +27051,172 @@
         "x-type": {
           "type": "webhook"
         }
+      },
+      "WidgetLayout": {
+        "description": "Widget placement in 12-column grid units.",
+        "properties": {
+          "h": {
+            "description": "Height in grid rows (h \u003e\u003d 1).",
+            "format": "int32",
+            "type": "integer"
+          },
+          "w": {
+            "description": "Width in grid columns (1..12).",
+            "format": "int32",
+            "type": "integer"
+          },
+          "x": {
+            "description": "Zero-based column index (x \u003e\u003d 0, x + w \u003c\u003d 12).",
+            "format": "int32",
+            "type": "integer"
+          },
+          "y": {
+            "description": "Zero-based row index (y \u003e\u003d 0).",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "h",
+          "w",
+          "x",
+          "y"
+        ],
+        "type": "object"
+      },
+      "WidgetSnapshot": {
+        "description": "A dashboard widget\u0027s query result snapshot.",
+        "properties": {
+          "asOf": {
+            "description": "Server instant when the query finished.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "bucketMillis": {
+            "description": "Resolved window step in milliseconds for windowed builder runs; null otherwise.",
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "bytesScanned": {
+            "description": "Bytes scanned as last reported by the query engine, or null if unavailable.",
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "columns": {
+            "description": "Result column names in query order.",
+            "items": {
+              "description": "Result column names in query order.",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "completion": {
+            "description": "How a widget snapshot query ended.",
+            "enum": [
+              "COMPLETE",
+              "ROWS_CUT",
+              "SCAN_BUDGET"
+            ],
+            "type": "string"
+          },
+          "from": {
+            "description": "Resolved start instant the rows cover.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "kept": {
+            "description": "Whether the snapshot was persisted. False when rows exceed 2 MB, so future opens refresh again.",
+            "type": "boolean"
+          },
+          "resultShape": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsResultShape"
+              }
+            ],
+            "description": "Column roles and grouping metadata for Grepr SQL runs; null for builder runs.",
+            "nullable": true
+          },
+          "rows": {
+            "description": "Result rows in stream order, each keyed by column name.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "to": {
+            "description": "Resolved end instant the rows cover.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "widgetId": {
+            "description": "Widget ID.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asOf",
+          "bucketMillis",
+          "bytesScanned",
+          "columns",
+          "completion",
+          "from",
+          "kept",
+          "resultShape",
+          "rows",
+          "to",
+          "widgetId"
+        ],
+        "type": "object"
+      },
+      "WidgetSnapshotEntry": {
+        "description": "Snapshot state and optional cached result for one widget.",
+        "properties": {
+          "datasetId": {
+            "description": "Denied dataset ID when state is NO_ACCESS; null otherwise.",
+            "nullable": true,
+            "type": "string"
+          },
+          "datasetName": {
+            "description": "Always null on NO_ACCESS; the server never names an unauthorized dataset.",
+            "nullable": true,
+            "type": "string"
+          },
+          "snapshot": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WidgetSnapshot"
+              }
+            ],
+            "description": "Cached snapshot when state is FRESH or STALE; null otherwise.",
+            "nullable": true
+          },
+          "state": {
+            "description": "Availability and freshness of a widget\u0027s snapshot for the requested range.",
+            "enum": [
+              "FRESH",
+              "STALE",
+              "MISSING",
+              "NO_ACCESS"
+            ],
+            "type": "string"
+          },
+          "widgetId": {
+            "description": "Widget ID.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "datasetId",
+          "datasetName",
+          "snapshot",
+          "state",
+          "widgetId"
+        ],
+        "type": "object"
       },
       "WindowBasedLogarithmicSampling": {
         "properties": {
@@ -29683,6 +30996,592 @@
         "summary": "Stream a chat\u0027s turns by sequence cursor",
         "tags": [
           "Chats"
+        ]
+      }
+    },
+    "/v1/dashboards": {
+      "get": {
+        "description": "Lists the dashboards the caller may view in the organization.",
+        "operationId": "listDashboards",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DashboardSummary"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "The dashboards the caller may view."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "List dashboards",
+        "tags": [
+          "Dashboards"
+        ]
+      },
+      "post": {
+        "description": "Creates a new dashboard at version 1.",
+        "operationId": "createDashboard",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DashboardWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardRead"
+                }
+              }
+            },
+            "description": "The created dashboard."
+          },
+          "400": {
+            "description": "Invalid dashboard payload."
+          },
+          "403": {
+            "description": "Insufficient permissions."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Create a dashboard",
+        "tags": [
+          "Dashboards"
+        ]
+      }
+    },
+    "/v1/dashboards/{id}": {
+      "delete": {
+        "description": "Permanently deletes a dashboard, its versions, and its cached snapshots.",
+        "operationId": "deleteDashboard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Dashboard deleted."
+          },
+          "403": {
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "description": "Dashboard not found."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Delete a dashboard",
+        "tags": [
+          "Dashboards"
+        ]
+      },
+      "get": {
+        "description": "Gets the current version of a dashboard by ID.",
+        "operationId": "getDashboard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardRead"
+                }
+              }
+            },
+            "description": "The dashboard."
+          },
+          "403": {
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "description": "Dashboard not found."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Get a dashboard",
+        "tags": [
+          "Dashboards"
+        ]
+      },
+      "put": {
+        "description": "Replaces the dashboard and records a new version (last write wins).",
+        "operationId": "updateDashboard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DashboardWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardRead"
+                }
+              }
+            },
+            "description": "The saved dashboard."
+          },
+          "400": {
+            "description": "Invalid dashboard payload."
+          },
+          "403": {
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "description": "Dashboard not found."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Update a dashboard",
+        "tags": [
+          "Dashboards"
+        ]
+      }
+    },
+    "/v1/dashboards/{id}/snapshots": {
+      "post": {
+        "description": "Returns freshness state and any cached snapshot for each widget on the dashboard for the requested range. Never runs a data-lake query.",
+        "operationId": "getDashboardSnapshots",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SnapshotsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WidgetSnapshotEntry"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Snapshot entries for each widget."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid time range or missing expectedVersion."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardErrorResponse"
+                }
+              }
+            },
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardErrorResponse"
+                }
+              }
+            },
+            "description": "Dashboard not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardErrorResponse"
+                }
+              }
+            },
+            "description": "Dashboard version changed (VERSION_CONFLICT)."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Get cached widget snapshots",
+        "tags": [
+          "Dashboards"
+        ]
+      }
+    },
+    "/v1/dashboards/{id}/versions": {
+      "get": {
+        "description": "Lists saved versions of a dashboard from the last 30 days, newest first.",
+        "operationId": "listDashboardVersions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DashboardVersionSummary"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "The saved versions within the last 30 days."
+          },
+          "403": {
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "description": "Dashboard not found."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "List dashboard versions",
+        "tags": [
+          "Dashboards"
+        ]
+      }
+    },
+    "/v1/dashboards/{id}/versions/{version}": {
+      "get": {
+        "description": "Gets one saved version of a dashboard from the last 30 days.",
+        "operationId": "getDashboardVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardRead"
+                }
+              }
+            },
+            "description": "The dashboard at that version."
+          },
+          "403": {
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "description": "Dashboard or version not found."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Get a dashboard version",
+        "tags": [
+          "Dashboards"
+        ]
+      }
+    },
+    "/v1/dashboards/{id}/versions/{version}/restore": {
+      "post": {
+        "description": "Restores a saved version\u0027s name, description, and content as a new version while preserving the dashboard\u0027s current owning teams.",
+        "operationId": "restoreDashboardVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardRead"
+                }
+              }
+            },
+            "description": "The restored dashboard."
+          },
+          "400": {
+            "description": "Restored version fails validation."
+          },
+          "403": {
+            "description": "Insufficient permissions."
+          },
+          "404": {
+            "description": "Dashboard or version not found."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Restore a dashboard version",
+        "tags": [
+          "Dashboards"
+        ]
+      }
+    },
+    "/v1/dashboards/{id}/widgets/{widgetId}/refresh": {
+      "post": {
+        "description": "Runs the widget\u0027s query for the server-resolved time range, stores the snapshot if up to 2 MB, and returns it. Deduplicates concurrent refreshes for the same widget and range across replicas.",
+        "operationId": "refreshDashboardWidget",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "widgetId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WidgetSnapshot"
+                }
+              }
+            },
+            "description": "The refreshed widget snapshot."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid time range or missing expectedVersion."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardErrorResponse"
+                }
+              }
+            },
+            "description": "Insufficient permissions on the dashboard or widget dataset."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardErrorResponse"
+                }
+              }
+            },
+            "description": "Dashboard or widget not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardErrorResponse"
+                }
+              }
+            },
+            "description": "Dashboard version or widget changed (VERSION_CONFLICT)."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardErrorResponse"
+                }
+              }
+            },
+            "description": "Query refused or failed."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardErrorResponse"
+                }
+              }
+            },
+            "description": "Server query capacity full or remote unkept result."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Refresh a dashboard widget",
+        "tags": [
+          "Dashboards"
         ]
       }
     },
@@ -44376,7 +46275,7 @@
     },
     "/v1/query/analytics-draft": {
       "post": {
-        "description": "Checks request constraints and server limits for an analytics draft. When those pass, translates the whole query once and reports its first SQL failure. Diagnostics name the field when it is known, or the query as a whole. Draft feedback is advisory; submission still validates against the actual table and engine. The query is deliberately not bean-validated on the way in, so incomplete drafts receive diagnostics rather than a rejected request.",
+        "description": "Checks request constraints and server limits for an analytics draft. When those pass, translates the whole query once and reports its first SQL failure. Diagnostics name the field when it is known, or the query as a whole. Draft feedback is advisory; submission still validates against the actual table and engine. The query is deliberately not bean-validated on the way in, so incomplete drafts receive diagnostics rather than a rejected request. A builder draft with no diagnostics also gets the Grepr SQL it runs as, or why it has none.",
         "operationId": "checkAnalyticsDraft",
         "requestBody": {
           "content": {
@@ -44396,7 +46295,7 @@
                 }
               }
             },
-            "description": "Diagnostics for the analytics draft."
+            "description": "Diagnostics for the analytics draft, and a clean builder draft\u0027s SQL."
           },
           "400": {
             "description": "The query is missing."
@@ -44424,7 +46323,7 @@
     },
     "/v1/query/analytics-vocabulary": {
       "get": {
-        "description": "Returns parser-approved expression functions and the logical fields of the table a query reads: logs_raw, the default, metrics_points or metrics_series. With a dataset, includes that dataset\u0027s scan budget ceiling.",
+        "description": "Returns parser-approved expression functions and the logical fields of the table a query reads: logs_raw (the default), events_raw, spans_raw, metrics_points, or metrics_series. With a dataset, includes that dataset\u0027s scan budget ceiling.",
         "operationId": "getAnalyticsVocabulary",
         "parameters": [
           {
@@ -44436,7 +46335,7 @@
             }
           },
           {
-            "description": "Table the query reads: logs_raw, the default, metrics_points or metrics_series.",
+            "description": "Table the query reads: logs_raw (the default), events_raw, spans_raw, metrics_points, or metrics_series.",
             "in": "query",
             "name": "table",
             "schema": {
@@ -44470,6 +46369,165 @@
         "summary": "Get analytics expression vocabulary",
         "tags": [
           "Query Parsing"
+        ]
+      }
+    },
+    "/v1/query/analytics/check": {
+      "post": {
+        "description": "Checks a Grepr SQL or builder query against its dataset and limits, and returns the range and limits it would run under, what is wrong with it, and for a builder query the Grepr SQL it runs as. Scans no data.",
+        "operationId": "checkAnalytics",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsToolRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsCheckResponse"
+                }
+              }
+            },
+            "description": "What the check found."
+          },
+          "400": {
+            "description": "The range, a limit or the request\u0027s shape is invalid."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "You can\u0027t view the dataset, or read its metrics."
+          },
+          "404": {
+            "description": "No such dataset."
+          },
+          "503": {
+            "description": "The server has no room to check the query now; retry later."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Check an analytics query without running it",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
+    "/v1/query/analytics/describe": {
+      "post": {
+        "description": "Lists the datasets you can query; or a dataset\u0027s tables and the limits a query of it runs under; or a table\u0027s fields, the functions, or the reserved words. Scans no data. Lists come 25 to a page by default, 100 at most.",
+        "operationId": "describeAnalytics",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsDescribeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsDescribeResponse"
+                }
+              }
+            },
+            "description": "One page of the list."
+          },
+          "400": {
+            "description": "The request is invalid."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "You can\u0027t view the dataset, or read its metrics."
+          },
+          "404": {
+            "description": "No such dataset."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Describe what an analytics query can read",
+        "tags": [
+          "Analytics"
+        ]
+      }
+    },
+    "/v1/query/analytics/run": {
+      "post": {
+        "description": "Runs a Grepr SQL or builder query once and returns its rows and how it ended. The only one of these endpoints that scans data, billed by the bytes it scans. A run is never retried. Its rows are the whole answer only when the summary\u0027s jobState is FINISHED and truncated is false.",
+        "operationId": "runAnalytics",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsToolRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsRunResponse"
+                }
+              }
+            },
+            "description": "The run\u0027s rows and how it ended, including when it didn\u0027t finish."
+          },
+          "400": {
+            "description": "The range, a limit or the request\u0027s shape is invalid, or the query is broken."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "You can\u0027t query the dataset, or read its metrics."
+          },
+          "404": {
+            "description": "No such dataset."
+          },
+          "503": {
+            "description": "The server is running as many of these queries as it allows; retry later."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Run an analytics query once",
+        "tags": [
+          "Analytics"
         ]
       }
     },
@@ -46687,6 +48745,10 @@
     {
       "description": "Manage service accounts for programmatic API access using OAuth2 client credentials",
       "name": "Service Accounts"
+    },
+    {
+      "description": "Saved pages of analytics widgets with 30-day version history, server-cached snapshots, and deduplicated refresh.",
+      "name": "Dashboards"
     },
     {
       "description": "Operations for managing SSO claim-to-role mappings",
