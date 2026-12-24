@@ -42,6 +42,10 @@ output-options:
     - getGreprPipeIntegration
     - updateGreprPipeIntegration
     - deleteGreprPipeIntegration
+    - createAwsIntegration
+    - getAwsIntegration
+    - updateAwsIntegration
+    - deleteAwsIntegration
     - upsertDatadogApiKey
     - setDatadogApiKeys
     - upsertDatadogAppKey

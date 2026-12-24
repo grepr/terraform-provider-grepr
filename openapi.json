@@ -4361,6 +4361,136 @@
         ],
         "type": "object"
       },
+      "Aws": {
+        "description": "The payload containing integration data.",
+        "properties": {
+          "accountId": {
+            "description": "The ID of the AWS account whose EC2 instances Grepr reads. It can\u0027t be changed after the integration is created.",
+            "example": "123456789012",
+            "pattern": "^[0-9]{12}$",
+            "type": "string"
+          },
+          "externalId": {
+            "description": "The external ID that Grepr sends when it assumes the role. Every AWS integration of your organization has the same one.",
+            "readOnly": true,
+            "type": "string"
+          },
+          "greprPrincipalArn": {
+            "description": "The AWS principal that Grepr assumes the role as, which the role must trust.",
+            "example": "arn:aws:iam::992382778380:root",
+            "readOnly": true,
+            "type": "string"
+          },
+          "regions": {
+            "default": [],
+            "description": "The AWS regions whose EC2 instances Grepr reads. When it is empty, Grepr reads every region that is enabled in the account.",
+            "items": {
+              "example": "us-east-1",
+              "pattern": "^[a-z]{2}(-[a-z]+)+-[0-9]+$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "roleName": {
+            "description": "The name of the IAM role in the account that Grepr assumes. The role must trust greprPrincipalArn with the condition that sts:ExternalId is externalId, and allow ec2:DescribeInstances, and also ec2:DescribeRegions when regions is empty. Grepr accepts a role that doesn\u0027t exist yet, and reads the account when it does.",
+            "example": "GreprIntegrationRole",
+            "pattern": "^[\\w+\u003d,.@-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "roleName"
+        ],
+        "type": "object",
+        "x-type": {
+          "type": "aws"
+        }
+      },
+      "AwsIntegrationStatus": {
+        "properties": {
+          "attemptedAt": {
+            "description": "When the last sync ran. Absent before the first one.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "failedRegions": {
+            "default": [],
+            "description": "The regions that the last sync couldn\u0027t read.",
+            "items": {
+              "example": "us-east-1",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "instances": {
+            "description": "How many EC2 instances Grepr has read from the account.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "integrationId": {
+            "description": "The ID of the AWS integration.",
+            "type": "string"
+          },
+          "matchedHosts": {
+            "description": "How many of the instances are hosts whose agents recently sent their metadata to Grepr. Grepr adds the instances\u0027 tags to these hosts.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "problem": {
+            "description": "Why the last sync failed, in whole or in part.",
+            "enum": [
+              "ROLE_NOT_ASSUMED",
+              "PERMISSION_MISSING",
+              "OTHER"
+            ],
+            "type": "string"
+          },
+          "state": {
+            "description": "The state of the integration, from its last sync.",
+            "enum": [
+              "WAITING_FOR_ROLE",
+              "CONNECTED",
+              "SOME_REGIONS_FAILED",
+              "FAILED"
+            ],
+            "type": "string"
+          },
+          "succeededAt": {
+            "description": "When a sync last read at least one region. Absent when none has.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instances",
+          "integrationId",
+          "matchedHosts",
+          "state"
+        ],
+        "type": "object"
+      },
+      "AwsStatus": {
+        "properties": {
+          "hostCoverage": {
+            "default": [],
+            "description": "The EC2 hosts of each Datadog integration that the user can view and that has any.",
+            "items": {
+              "$ref": "#/components/schemas/Ec2HostCoverage"
+            },
+            "type": "array"
+          },
+          "integrations": {
+            "default": [],
+            "description": "The status of each AWS integration that the user can view.",
+            "items": {
+              "$ref": "#/components/schemas/AwsIntegrationStatus"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "BackfillJobAction": {
         "properties": {
           "backfillQuery": {
@@ -8004,6 +8134,30 @@
         "description": "Strategy to read all files from the beginning",
         "type": "object"
       },
+      "Ec2HostCoverage": {
+        "properties": {
+          "ec2Hosts": {
+            "description": "How many EC2 hosts recently sent their metadata to the integration.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "integrationId": {
+            "description": "The ID of the Datadog integration.",
+            "type": "string"
+          },
+          "taggedHosts": {
+            "description": "How many of those hosts have AWS tags: an AWS integration has read their instance, or their agent sends the availability zone itself.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ec2Hosts",
+          "integrationId",
+          "taggedHosts"
+        ],
+        "type": "object"
+      },
       "EditIssueCommentRequest": {
         "description": "Replaces the body of a comment its author wrote; people only.",
         "properties": {
@@ -11517,6 +11671,18 @@
             "default": [],
             "items": {
               "$ref": "#/components/schemas/ReadAnthropic"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ItemsCollectionReadAws": {
+        "properties": {
+          "items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReadAws"
             },
             "type": "array"
           }
@@ -18420,6 +18586,83 @@
         ],
         "type": "object"
       },
+      "ReadAws": {
+        "properties": {
+          "createdAt": {
+            "description": "Timestamp when the integration was created.",
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "id": {
+            "description": "The integration id",
+            "type": "string"
+          },
+          "jobIds": {
+            "description": "List of job IDs associated with the integration.",
+            "items": {
+              "description": "List of job IDs associated with the integration.",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "name": {
+            "description": "Name of the integration.",
+            "example": "my_integration",
+            "pattern": "[a-zA-Z0-9 _-]{1,128}",
+            "type": "string"
+          },
+          "organizationId": {
+            "description": "Organization ID of the integration.",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/Aws"
+          },
+          "teamIds": {
+            "description": "The team IDs that this integration is associated with.",
+            "items": {
+              "description": "The team IDs that this integration is associated with.",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "type": {
+            "description": "The type of the integration. This is used to determine the payload type.",
+            "enum": [
+              "aws"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "Timestamp when the integration was last updated.",
+            "format": "date-time",
+            "readOnly": true,
+            "type": "string"
+          },
+          "version": {
+            "description": "Version of the integration. Should be increased by one for every new update in order for the write to succeed. Otherwise, a \u0027409 Conflict\u0027 will be returned.",
+            "example": 0,
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "createdAt",
+          "id",
+          "jobIds",
+          "name",
+          "organizationId",
+          "payload",
+          "type",
+          "updatedAt",
+          "version"
+        ],
+        "type": "object"
+      },
       "ReadDataWarehouse": {
         "properties": {
           "createdAt": {
@@ -19397,6 +19640,11 @@
       "ReadOrgConstraints": {
         "properties": {
           "maxAnthropicIntegrations": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxAwsIntegrations": {
             "format": "int32",
             "minimum": 1,
             "type": "integer"
@@ -27572,6 +27820,50 @@
         ],
         "type": "object"
       },
+      "WriteAws": {
+        "properties": {
+          "name": {
+            "description": "Name of the integration.",
+            "example": "my_integration",
+            "pattern": "[a-zA-Z0-9 _-]{1,128}",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/Aws"
+          },
+          "teamIds": {
+            "default": [],
+            "description": "The team IDs that this integration is associated with.",
+            "items": {
+              "description": "The team IDs that this integration is associated with.",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "type": {
+            "description": "The type of the integration. This is used to determine the payload type.",
+            "enum": [
+              "aws"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "description": "Version of the integration. Should be increased by one for every new update in order for the write to succeed. Otherwise, a \u0027409 Conflict\u0027 will be returned.",
+            "example": 0,
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "payload",
+          "type",
+          "version"
+        ],
+        "type": "object"
+      },
       "WriteDataWarehouse": {
         "properties": {
           "name": {
@@ -33033,6 +33325,287 @@
         ],
         "tags": [
           "Anthropic Integration"
+        ]
+      }
+    },
+    "/v1/integrations/aws": {
+      "get": {
+        "description": "Retrieves all AWS integrations for the organization.",
+        "operationId": "listAwsIntegrations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemsCollectionReadAws"
+                }
+              }
+            },
+            "description": "AWS integrations retrieved successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "List all AWS integrations",
+        "tags": [
+          "AWS Integration"
+        ]
+      },
+      "post": {
+        "description": "Creates a new AWS integration, with your organization\u0027s external ID. Grepr doesn\u0027t test the role here, so the role can be created after the integration.",
+        "operationId": "createAwsIntegration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteAws"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadAws"
+                }
+              }
+            },
+            "description": "AWS integration created successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "409": {
+            "description": "Integration already exists"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Create an AWS integration",
+        "tags": [
+          "AWS Integration"
+        ]
+      }
+    },
+    "/v1/integrations/aws/status": {
+      "get": {
+        "description": "Retrieves what Grepr\u0027s last sync of each AWS integration found, and how many EC2 hosts of each Datadog integration have AWS tags, from an AWS integration or from their agents. The host counts can be up to 30 seconds old.",
+        "operationId": "getAwsIntegrationsStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AwsStatus"
+                }
+              }
+            },
+            "description": "Status retrieved successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Get the status of all AWS integrations",
+        "tags": [
+          "AWS Integration"
+        ]
+      }
+    },
+    "/v1/integrations/aws/{id}": {
+      "delete": {
+        "description": "Deletes an AWS integration and the EC2 instance tags that Grepr read with it. No-op if the integration doesn\u0027t exist.",
+        "operationId": "deleteAwsIntegration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AWS integration deleted successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Delete an AWS integration",
+        "tags": [
+          "AWS Integration"
+        ]
+      },
+      "get": {
+        "description": "Retrieves an AWS integration.",
+        "operationId": "getAwsIntegration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadAws"
+                }
+              }
+            },
+            "description": "AWS integration retrieved successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "AWS integration not found"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Get an AWS integration",
+        "tags": [
+          "AWS Integration"
+        ]
+      },
+      "put": {
+        "description": "Updates an existing AWS integration. The account ID, the external ID and the Grepr principal can\u0027t be changed.",
+        "operationId": "updateAwsIntegration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteAws"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadAws"
+                }
+              }
+            },
+            "description": "AWS integration updated successfully"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "AWS integration not found"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Update an AWS integration",
+        "tags": [
+          "AWS Integration"
+        ]
+      }
+    },
+    "/v1/integrations/aws/{id}/sync": {
+      "post": {
+        "description": "Starts to read the EC2 instances of the integration\u0027s account. The status of the AWS integrations then has the result. Grepr also syncs each integration about every minute, so call this only to see sooner whether a new role works.",
+        "operationId": "syncAwsIntegration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The sync is started"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "AWS integration not found"
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "Sync an AWS integration",
+        "tags": [
+          "AWS Integration"
         ]
       }
     },

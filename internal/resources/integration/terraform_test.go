@@ -36,7 +36,7 @@ func (p *fixtureProvider) Configure(_ context.Context, _ provider.ConfigureReque
 	r.ResourceData = p.api
 }
 func (p *fixtureProvider) Resources(context.Context) []func() resource.Resource {
-	return []func() resource.Resource{NewDatadogResource, NewSplunkResource, NewNewRelicResource, NewSumoResource, NewOTLPResource, NewDataWarehouseResource, NewS3DataWarehouseResource, NewPipeResource}
+	return []func() resource.Resource{NewDatadogResource, NewSplunkResource, NewNewRelicResource, NewSumoResource, NewOTLPResource, NewDataWarehouseResource, NewS3DataWarehouseResource, NewPipeResource, NewAWSResource}
 }
 func (p *fixtureProvider) DataSources(context.Context) []func() datasource.DataSource { return nil }
 
@@ -518,6 +518,58 @@ bucket_name = "second-bucket"`)
 	out, changed := h.plan()
 	if !changed || !strings.Contains(out, "must be replaced") {
 		t.Fatalf("bucket change must plan a replacement:\n%s", out)
+	}
+	h.apply()
+	h.noChanges()
+	if h.only() == id {
+		t.Fatal("integration not replaced")
+	}
+	h.destroy()
+}
+
+func TestAWSLifecycle(t *testing.T) {
+	h := newHarness(t, "grepr_aws_integration.test")
+	h.config(`name = "test"
+account_id = "123456789012"
+role_name = "GreprIntegrationRole"`)
+	h.apply()
+	h.noChanges()
+	id := h.only()
+	if h.api.integrations[id].Payload["externalId"] != "grepr-external-id" {
+		t.Fatalf("external ID not recorded: %v", h.api.integrations[id].Payload)
+	}
+
+	h.config(`name = "test"
+account_id = "123456789012"
+role_name = "GreprIntegrationRole"
+regions = ["us-east-1", null]`)
+	if out, code := h.exec("plan", "-input=false"); code == 0 || !strings.Contains(out, "null value") {
+		t.Fatalf("a null region should be refused at plan:\n%s", out)
+	}
+
+	h.config(`name = "test"
+account_id = "123456789012"
+role_name = "GreprReadRole"
+regions = ["us-west-2", "us-east-1"]`)
+	if out, _ := h.plan(); strings.Contains(out, "must be replaced") {
+		t.Fatalf("a role or region change must update in place:\n%s", out)
+	}
+	h.apply()
+	h.noChanges()
+	if got := h.api.integrations[id].Payload; got["roleName"] != "GreprReadRole" || got["externalId"] != "grepr-external-id" {
+		t.Fatalf("update must change the role and keep the external ID: %v", got)
+	}
+
+	h.reimport()
+	h.noChanges()
+
+	h.config(`name = "test"
+account_id = "210987654321"
+role_name = "GreprReadRole"
+regions = ["us-west-2", "us-east-1"]`)
+	out, changed := h.plan()
+	if !changed || !strings.Contains(out, "must be replaced") {
+		t.Fatalf("an account change must plan a replacement:\n%s", out)
 	}
 	h.apply()
 	h.noChanges()

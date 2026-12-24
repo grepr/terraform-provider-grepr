@@ -58,6 +58,7 @@ var fakeDefaults = map[string]map[string]any{
 	"newrelic":          {"privateLink": false, "dashboardFreshnessWindow": "PT672H"},
 	"otlp":              {"outputEncoding": "proto", "attributeHeaders": []any{}},
 	"s3-data-warehouse": {"assumeRoleArn": "arn:aws:iam::123456789012:role/grepr", "region": "us-east-1", "prefix": ""},
+	"aws":               {"regions": []any{}, "externalId": "grepr-external-id", "greprPrincipalArn": "arn:aws:iam::992382778380:root"},
 }
 
 var fakeReadOnly = map[string][]string{
@@ -183,6 +184,9 @@ func (a *fakeAPI) UpdateIntegration(_ context.Context, route, id string, body cl
 	}
 	if route == "s3-data-warehouse" && body.Payload["bucketName"] != stored.Payload["bucketName"] {
 		return nil, badRequest("payload.bucketName cannot be updated")
+	}
+	if route == "aws" && body.Payload["accountId"] != stored.Payload["accountId"] {
+		return nil, badRequest("payload.accountId cannot be updated")
 	}
 	payload, err := a.store(route, body.Payload)
 	if err != nil {

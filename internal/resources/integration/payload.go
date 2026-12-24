@@ -39,6 +39,13 @@ func setBool(dst **bool, v types.Bool) {
 	*dst = &b
 }
 
+// unsetList reports whether a list the server returned means the attribute is not set. The server
+// returns an empty list for a list that is not set, so an empty list is not set unless the
+// configuration set it.
+func unsetList[T any](remote *[]T, configuredNull bool) bool {
+	return remote == nil || (len(*remote) == 0 && configuredNull)
+}
+
 func stringValue[S ~string](s *S) types.String {
 	if s == nil {
 		return types.StringNull()

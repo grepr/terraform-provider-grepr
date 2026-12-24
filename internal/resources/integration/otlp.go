@@ -125,8 +125,7 @@ var NewOTLPResource = newResource(Kind[OTLPModel, generated.Otlp]{
 			}
 			m.Headers = types.ListValueMust(headerType(), headers)
 		}
-		// The server returns an empty list when no attribute headers are set.
-		if p.AttributeHeaders == nil || (len(*p.AttributeHeaders) == 0 && m.AttributeHeaders.IsNull()) {
+		if unsetList(p.AttributeHeaders, m.AttributeHeaders.IsNull()) {
 			m.AttributeHeaders = types.ListNull(attributeHeaderType())
 			return
 		}
