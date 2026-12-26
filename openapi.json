@@ -7182,6 +7182,74 @@
           "type": "datadog"
         }
       },
+      "DatadogGrokParser": {
+        "description": "A grok parser of a Datadog log pipeline, converted so that a Grepr pipeline can run it",
+        "properties": {
+          "builtIn": {
+            "description": "Whether the parser is in one of Datadog\u0027s own, read-only pipelines",
+            "type": "boolean"
+          },
+          "enabled": {
+            "description": "Whether the parser and every pipeline that contains it are on in Datadog",
+            "type": "boolean"
+          },
+          "importError": {
+            "description": "Why Grepr can\u0027t import the parser. Absent when it can.",
+            "type": "string"
+          },
+          "key": {
+            "description": "Identifies the parser within this response: the id of its top-level pipeline, then its position in each pipeline. Datadog\u0027s grok parsers have no id, so it isn\u0027t stable when someone edits the pipeline.",
+            "example": "abc123/2/0",
+            "type": "string"
+          },
+          "name": {
+            "description": "The parser\u0027s name in Datadog. Names can repeat.",
+            "type": "string"
+          },
+          "pipelinePath": {
+            "default": [],
+            "description": "The names of the pipelines that contain the parser, outermost first",
+            "items": {
+              "description": "The names of the pipelines that contain the parser, outermost first",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ruleSet": {
+            "$ref": "#/components/schemas/MultiGrokRuleSet"
+          },
+          "samples": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DatadogGrokSample"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "pipelinePath",
+          "ruleSet",
+          "samples"
+        ],
+        "type": "object"
+      },
+      "DatadogGrokSample": {
+        "description": "A sample log saved with a grok parser in Datadog, and what Grepr extracts from it. The result is absent when Grepr can\u0027t import the parser.",
+        "properties": {
+          "result": {
+            "$ref": "#/components/schemas/GrokParseResponse"
+          },
+          "sample": {
+            "description": "The sample log",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sample"
+        ],
+        "type": "object"
+      },
       "DatadogLogAgentSource": {
         "properties": {
           "hostEnrichmentEnabled": {
@@ -15667,7 +15735,7 @@
           },
           "ruleSets": {
             "default": [],
-            "description": "Ordered list of grok rule sets. Each rule set has its own predicate, optional extract attribute, parsing rules, and helper rules. Rule sets extracting from enriched attributes should be ordered after rule sets that populate those attributes.",
+            "description": "Ordered list of grok rule sets. Each rule set has its own predicate, optional extract attribute, parsing rules, and helper rules. Every rule set whose predicate matches a log is applied, in order, and sees the attributes that earlier rule sets extracted. Rule sets extracting from enriched attributes should be ordered after rule sets that populate those attributes.",
             "items": {
               "$ref": "#/components/schemas/MultiGrokRuleSet"
             },
@@ -15691,7 +15759,7 @@
         ]
       },
       "MultiGrokRuleSet": {
-        "description": "Ordered list of grok rule sets. Each rule set has its own predicate, optional extract attribute, parsing rules, and helper rules. Rule sets extracting from enriched attributes should be ordered after rule sets that populate those attributes.",
+        "description": "Ordered list of grok rule sets. Each rule set has its own predicate, optional extract attribute, parsing rules, and helper rules. Every rule set whose predicate matches a log is applied, in order, and sees the attributes that earlier rule sets extracted. Rule sets extracting from enriched attributes should be ordered after rule sets that populate those attributes.",
         "properties": {
           "extractAttribute": {
             "description": "Optional attribute to extract from. If null, extracts from the log message. Rules that extract from enriched attributes should be ordered after rules that populate those attributes. A dotted string, or an array of literal keys.",
@@ -15724,6 +15792,10 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "name": {
+            "description": "Optional name to show for this rule set. It has no effect on parsing.",
+            "type": "string"
           },
           "predicate": {
             "$ref": "#/components/schemas/EventPredicate"
@@ -18211,6 +18283,7 @@
                 "METRICS_PIPELINES",
                 "AGENT_TEMPLATES",
                 "SEARCH_ANALYZE_DASHBOARDS",
+                "DATADOG_GROK_IMPORT",
                 "UNKNOWN"
               ],
               "type": "string"
@@ -35702,6 +35775,61 @@
           }
         ],
         "summary": "Get Datadog integration exceptions",
+        "tags": [
+          "Datadog Integration"
+        ]
+      }
+    },
+    "/v1/integrations/datadog/{id}/grok-parsers": {
+      "get": {
+        "description": "Reads the account\u0027s log pipelines from Datadog with the integration\u0027s stored keys, and converts each grok parser to a rule set for a multi-grok-parser operation. Also shows what Grepr extracts from the sample logs saved with the parser. The parsers are in the order in which Datadog runs them. Nothing is stored. The application key needs the logs_read_config scope.",
+        "operationId": "listDatadogGrokParsers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DatadogGrokParser"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "The grok parsers, in the order in which Datadog runs them"
+          },
+          "400": {
+            "description": "The integration has no usable keys, or Datadog refused them."
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "404": {
+            "description": "Integration not found."
+          },
+          "502": {
+            "description": "The log pipelines or their order couldn\u0027t be read from Datadog."
+          }
+        },
+        "security": [
+          {
+            "grepr-api-key": []
+          },
+          {
+            "grepr-oidc": []
+          }
+        ],
+        "summary": "List the grok parsers of a Datadog account",
         "tags": [
           "Datadog Integration"
         ]
