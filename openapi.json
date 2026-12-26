@@ -13125,12 +13125,6 @@
             "title": "Delimiters",
             "type": "array"
           },
-          "emitNewPatternSignals": {
-            "default": false,
-            "description": "Whether this pipeline may send new-pattern signals to Grepr AI agents. Must be enabled before an agent can subscribe to this pipeline.",
-            "title": "Emit new-pattern signals",
-            "type": "boolean"
-          },
           "enabledMasks": {
             "default": [
               "ipport",
@@ -13337,24 +13331,6 @@
           },
           "samplingConfig": {
             "$ref": "#/components/schemas/SamplingConfig"
-          },
-          "signalDropRules": {
-            "default": [],
-            "description": "Named predicates that stop matching patterns from being signalled while the rule is enabled. Removing or disabling a rule affects only variants first seen and subscribers who join afterwards: a line that keeps occurring is offered again only after it goes quiet long enough for the reducer to forget it. The reducer\u0027s own output is not affected.",
-            "items": {
-              "$ref": "#/components/schemas/SignalDropRule"
-            },
-            "title": "Signal drop rules",
-            "type": "array"
-          },
-          "signalMasks": {
-            "default": [],
-            "description": "Capture-group regexes applied only to the message the signal matcher compares. Each non-empty group span is replaced with \u003cname\u003e. The reducer\u0027s own masks and output are not affected.",
-            "items": {
-              "$ref": "#/components/schemas/SignalMask"
-            },
-            "title": "Signal masks",
-            "type": "array"
           },
           "similarityThreshold": {
             "default": 70.0,
@@ -16233,11 +16209,11 @@
             "otlp-trace-agent-source": "#/components/schemas/OtlpTraceAgentSource",
             "otlp-trace-sink": "#/components/schemas/OtlpTraceSink",
             "pattern-lookup-iceberg-table-sink": "#/components/schemas/PatternLookupIcebergTableSink",
-            "pattern-matcher": "#/components/schemas/PatternMatcher",
             "query-sink": "#/components/schemas/QuerySink",
             "reducer-logs-iceberg-table-source": "#/components/schemas/ReducerLogsQuerySource",
             "rule-engine": "#/components/schemas/LogsRuleEngine",
             "s3-file-source": "#/components/schemas/S3LogsFileSource",
+            "signal-reducer": "#/components/schemas/SignalReducer",
             "span-attributes-remapper": "#/components/schemas/SpanAttributesRemapper",
             "span-tagger": "#/components/schemas/SpanTagger",
             "spans-backfill-iceberg-table-source": "#/components/schemas/SpansBackfillIcebergTableSource",
@@ -16311,7 +16287,7 @@
             "$ref": "#/components/schemas/MaskingOperator"
           },
           {
-            "$ref": "#/components/schemas/PatternMatcher"
+            "$ref": "#/components/schemas/SignalReducer"
           },
           {
             "$ref": "#/components/schemas/LogsIcebergTableSink"
@@ -17167,255 +17143,6 @@
         "type": "object",
         "x-tags": [
           "Sinks"
-        ]
-      },
-      "PatternMatcher": {
-        "properties": {
-          "attributeTokenization": {
-            "default": "KEYS_AND_VALUES",
-            "description": "Whether selected attribute values count toward similarity, or only their keys, nesting and kind of value. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
-            "enum": [
-              "KEYS_ONLY",
-              "KEYS_AND_VALUES"
-            ],
-            "type": "string"
-          },
-          "delimiters": {
-            "default": [
-              ":",
-              "#",
-              "[",
-              "]",
-              "(",
-              ")",
-              "{",
-              "}",
-              "|",
-              ",",
-              ";",
-              "\"",
-              "\u0027",
-              " ",
-              "\t",
-              "\n",
-              "\r",
-              "\u0026",
-              "\u003d",
-              "?",
-              "!",
-              "+",
-              "*",
-              "/",
-              "\u003c",
-              "\u003e",
-              "%",
-              "^",
-              "~",
-              "`"
-            ],
-            "description": "Characters that separate the parts of a message that the reducer compares. The default omits \u0027@\u0027 and \u0027.\u0027 so email addresses and dotted identifiers stay whole.",
-            "items": {
-              "description": "Characters that separate the parts of a message that the reducer compares. The default omits \u0027@\u0027 and \u0027.\u0027 so email addresses and dotted identifiers stay whole.",
-              "title": "Delimiters",
-              "type": "string"
-            },
-            "title": "Delimiters",
-            "type": "array"
-          },
-          "emitNewPatternSignals": {
-            "default": false,
-            "description": "Whether this pipeline may send new-pattern signals to Grepr AI agents. Must be enabled before an agent can subscribe to this pipeline.",
-            "title": "Emit new-pattern signals",
-            "type": "boolean"
-          },
-          "enabledMasks": {
-            "default": [
-              "ipport",
-              "timestamp",
-              "uuid",
-              "number",
-              "anydigit"
-            ],
-            "description": "Masks to apply, specified as the names of the masks to use.",
-            "example": [
-              "ipport",
-              "timestamp",
-              "uuid",
-              "number",
-              "anydigit"
-            ],
-            "items": {
-              "default": "[\"ipport\",\"timestamp\",\"uuid\",\"number\",\"anydigit\"]",
-              "description": "Masks to apply, specified as the names of the masks to use.",
-              "example": "[\"ipport\",\"timestamp\",\"uuid\",\"number\",\"anydigit\"]",
-              "title": "Enabled masks",
-              "type": "string"
-            },
-            "title": "Enabled masks",
-            "type": "array"
-          },
-          "excludedAttributePrefixes": {
-            "default": [],
-            "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
-            "items": {
-              "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
-              "items": {
-                "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "type": "array"
-          },
-          "includedAttributePrefixes": {
-            "default": [],
-            "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
-            "items": {
-              "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
-              "items": {
-                "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "type": "array"
-          },
-          "masks": {
-            "default": [
-              [
-                "ipport",
-                "(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{1,5})?"
-              ],
-              [
-                "timestamp",
-                "(?:(?:\\d{4}-\\d{2}-\\d{2}(?:T|\\s)\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d{1,12})?(?:Z|(?:[\\+\\-]\\d{2}:?\\d{2})|\\sUTC)?)|(?:\\d{1,4}/\\d{1,2}/\\d{1,4}(,?\\s\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)?)|(?:\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)|(?:\\d{2}/[A-Za-z]{3}/\\d{4}(?:[:\\s]\\d{2}:\\d{2}:\\d{2}(?:\\s\\+[0-9]{4})?)?))"
-              ],
-              [
-                "uuid",
-                "(?:^|(?\u003c!\\w))(?:[a-fA-F0-9]{8}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{12})(?:(?!\\w)|$)"
-              ],
-              [
-                "number",
-                "(?:^|(?\u003c!\\w))(?:(?:0x[a-fA-F0-9]{1,100})|(?:[\\-\\+]?(?\u003e(?:(?:\\d{1,100})?(?:\\.\\d{1,100})(?:[eE][\\-\\+]?\\d{1,100}))|(?:(?:\\d{1,100})?(?:\\.\\d{1,100}))|(?:\\d{1,100}))))(?:(?!\\w)|$)"
-              ],
-              [
-                "anydigit",
-                "(?\u003c![A-Za-z0-9_])(?:[0-9]++[A-Za-z_]|[A-Za-z_]++[0-9])[A-Za-z0-9_]*+(?![A-Za-z0-9_])"
-              ],
-              [
-                "awsarn",
-                "arn:aws(?:-[a-z]+-[a-z]+)?:[a-zA-Z0-9-]+:(?:[a-z0-9-]+:)?(?:[0-9]{12})?:[a-zA-Z0-9-_./]+(?::[a-zA-Z0-9-_./]+)*"
-              ],
-              [
-                "awstoken",
-                "(?:IQoJb3JpZ2luX[A-Za-z0-9+/]{10,20})[A-Za-z0-9+/]{800,1100}"
-              ]
-            ],
-            "description": "Named regular expressions for values, such as timestamps and IDs, that can differ between messages of the same pattern. These masks are specified as pairs of (name, regex).",
-            "example": "[[\"ipport\", \"(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{1,5})?\"],[\"timestamp\", \"(?:(?:\\d{4}-\\d{2}-\\d{2}(?:T|\\s)\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d{1,12})?(?:Z|(?:[\\+\\-]\\d{2}:?\\d{2})|\\sUTC)?)|(?:\\d{1,4}/\\d{1,2}/\\d{1,4}(,?\\s\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)?)|(?:\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)|(?:\\d{2}/[A-Za-z]{3}/\\d{4}(?:[:\\s]\\d{2}:\\d{2}:\\d{2}(?:\\s\\+[0-9]{4})?)?))\"],[\"uuid\", \"(?:^|(?\u003c!\\w))(?:[a-fA-F0-9]{8}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{12})(?:(?!\\w)|$)\"],[\"number\", \"(?:^|(?\u003c!\\w))(?:(?:0x[a-fA-F0-9]{1,100})|(?:[\\-\\+]?(?\u003e(?:(?:\\d{1,100})?(?:\\.\\d{1,100})(?:[eE][\\-\\+]?\\d{1,100}))|(?:(?:\\d{1,100})?(?:\\.\\d{1,100}))|(?:\\d{1,100}))))(?:(?!\\w)|$)\"],[\"anydigit\", \"(?\u003c![A-Za-z0-9_])(?:[0-9]++[A-Za-z_]|[A-Za-z_]++[0-9])[A-Za-z0-9_]*+(?![A-Za-z0-9_])\"],[\"awsarn\", \"arn:aws(?:-[a-z]+-[a-z]+)?:[a-zA-Z0-9-]+:(?:[a-z0-9-]+:)?(?:[0-9]{12})?:[a-zA-Z0-9-_./]+(?::[a-zA-Z0-9-_./]+)*\"],[\"awstoken\", \"(?:IQoJb3JpZ2luX[A-Za-z0-9+/]{10,20})[A-Za-z0-9+/]{800,1100}\"]]",
-            "items": {
-              "default": "[[\"ipport\", \"(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{1,5})?\"],[\"timestamp\", \"(?:(?:\\d{4}-\\d{2}-\\d{2}(?:T|\\s)\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d{1,12})?(?:Z|(?:[\\+\\-]\\d{2}:?\\d{2})|\\sUTC)?)|(?:\\d{1,4}/\\d{1,2}/\\d{1,4}(,?\\s\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)?)|(?:\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)|(?:\\d{2}/[A-Za-z]{3}/\\d{4}(?:[:\\s]\\d{2}:\\d{2}:\\d{2}(?:\\s\\+[0-9]{4})?)?))\"],[\"uuid\", \"(?:^|(?\u003c!\\w))(?:[a-fA-F0-9]{8}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{12})(?:(?!\\w)|$)\"],[\"number\", \"(?:^|(?\u003c!\\w))(?:(?:0x[a-fA-F0-9]{1,100})|(?:[\\-\\+]?(?\u003e(?:(?:\\d{1,100})?(?:\\.\\d{1,100})(?:[eE][\\-\\+]?\\d{1,100}))|(?:(?:\\d{1,100})?(?:\\.\\d{1,100}))|(?:\\d{1,100}))))(?:(?!\\w)|$)\"],[\"anydigit\", \"(?\u003c![A-Za-z0-9_])(?:[0-9]++[A-Za-z_]|[A-Za-z_]++[0-9])[A-Za-z0-9_]*+(?![A-Za-z0-9_])\"],[\"awsarn\", \"arn:aws(?:-[a-z]+-[a-z]+)?:[a-zA-Z0-9-]+:(?:[a-z0-9-]+:)?(?:[0-9]{12})?:[a-zA-Z0-9-_./]+(?::[a-zA-Z0-9-_./]+)*\"],[\"awstoken\", \"(?:IQoJb3JpZ2luX[A-Za-z0-9+/]{10,20})[A-Za-z0-9+/]{800,1100}\"]]",
-              "description": "Named regular expressions for values, such as timestamps and IDs, that can differ between messages of the same pattern. These masks are specified as pairs of (name, regex).",
-              "example": "[[\"ipport\", \"(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{1,5})?\"],[\"timestamp\", \"(?:(?:\\d{4}-\\d{2}-\\d{2}(?:T|\\s)\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d{1,12})?(?:Z|(?:[\\+\\-]\\d{2}:?\\d{2})|\\sUTC)?)|(?:\\d{1,4}/\\d{1,2}/\\d{1,4}(,?\\s\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)?)|(?:\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)|(?:\\d{2}/[A-Za-z]{3}/\\d{4}(?:[:\\s]\\d{2}:\\d{2}:\\d{2}(?:\\s\\+[0-9]{4})?)?))\"],[\"uuid\", \"(?:^|(?\u003c!\\w))(?:[a-fA-F0-9]{8}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{12})(?:(?!\\w)|$)\"],[\"number\", \"(?:^|(?\u003c!\\w))(?:(?:0x[a-fA-F0-9]{1,100})|(?:[\\-\\+]?(?\u003e(?:(?:\\d{1,100})?(?:\\.\\d{1,100})(?:[eE][\\-\\+]?\\d{1,100}))|(?:(?:\\d{1,100})?(?:\\.\\d{1,100}))|(?:\\d{1,100}))))(?:(?!\\w)|$)\"],[\"anydigit\", \"(?\u003c![A-Za-z0-9_])(?:[0-9]++[A-Za-z_]|[A-Za-z_]++[0-9])[A-Za-z0-9_]*+(?![A-Za-z0-9_])\"],[\"awsarn\", \"arn:aws(?:-[a-z]+-[a-z]+)?:[a-zA-Z0-9-]+:(?:[a-z0-9-]+:)?(?:[0-9]{12})?:[a-zA-Z0-9-_./]+(?::[a-zA-Z0-9-_./]+)*\"],[\"awstoken\", \"(?:IQoJb3JpZ2luX[A-Za-z0-9+/]{10,20})[A-Za-z0-9+/]{800,1100}\"]]",
-              "items": {
-                "default": "[[\"ipport\", \"(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{1,5})?\"],[\"timestamp\", \"(?:(?:\\d{4}-\\d{2}-\\d{2}(?:T|\\s)\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d{1,12})?(?:Z|(?:[\\+\\-]\\d{2}:?\\d{2})|\\sUTC)?)|(?:\\d{1,4}/\\d{1,2}/\\d{1,4}(,?\\s\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)?)|(?:\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)|(?:\\d{2}/[A-Za-z]{3}/\\d{4}(?:[:\\s]\\d{2}:\\d{2}:\\d{2}(?:\\s\\+[0-9]{4})?)?))\"],[\"uuid\", \"(?:^|(?\u003c!\\w))(?:[a-fA-F0-9]{8}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{12})(?:(?!\\w)|$)\"],[\"number\", \"(?:^|(?\u003c!\\w))(?:(?:0x[a-fA-F0-9]{1,100})|(?:[\\-\\+]?(?\u003e(?:(?:\\d{1,100})?(?:\\.\\d{1,100})(?:[eE][\\-\\+]?\\d{1,100}))|(?:(?:\\d{1,100})?(?:\\.\\d{1,100}))|(?:\\d{1,100}))))(?:(?!\\w)|$)\"],[\"anydigit\", \"(?\u003c![A-Za-z0-9_])(?:[0-9]++[A-Za-z_]|[A-Za-z_]++[0-9])[A-Za-z0-9_]*+(?![A-Za-z0-9_])\"],[\"awsarn\", \"arn:aws(?:-[a-z]+-[a-z]+)?:[a-zA-Z0-9-]+:(?:[a-z0-9-]+:)?(?:[0-9]{12})?:[a-zA-Z0-9-_./]+(?::[a-zA-Z0-9-_./]+)*\"],[\"awstoken\", \"(?:IQoJb3JpZ2luX[A-Za-z0-9+/]{10,20})[A-Za-z0-9+/]{800,1100}\"]]",
-                "description": "Named regular expressions for values, such as timestamps and IDs, that can differ between messages of the same pattern. These masks are specified as pairs of (name, regex).",
-                "example": "[[\"ipport\", \"(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{1,5})?\"],[\"timestamp\", \"(?:(?:\\d{4}-\\d{2}-\\d{2}(?:T|\\s)\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d{1,12})?(?:Z|(?:[\\+\\-]\\d{2}:?\\d{2})|\\sUTC)?)|(?:\\d{1,4}/\\d{1,2}/\\d{1,4}(,?\\s\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)?)|(?:\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)|(?:\\d{2}/[A-Za-z]{3}/\\d{4}(?:[:\\s]\\d{2}:\\d{2}:\\d{2}(?:\\s\\+[0-9]{4})?)?))\"],[\"uuid\", \"(?:^|(?\u003c!\\w))(?:[a-fA-F0-9]{8}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{12})(?:(?!\\w)|$)\"],[\"number\", \"(?:^|(?\u003c!\\w))(?:(?:0x[a-fA-F0-9]{1,100})|(?:[\\-\\+]?(?\u003e(?:(?:\\d{1,100})?(?:\\.\\d{1,100})(?:[eE][\\-\\+]?\\d{1,100}))|(?:(?:\\d{1,100})?(?:\\.\\d{1,100}))|(?:\\d{1,100}))))(?:(?!\\w)|$)\"],[\"anydigit\", \"(?\u003c![A-Za-z0-9_])(?:[0-9]++[A-Za-z_]|[A-Za-z_]++[0-9])[A-Za-z0-9_]*+(?![A-Za-z0-9_])\"],[\"awsarn\", \"arn:aws(?:-[a-z]+-[a-z]+)?:[a-zA-Z0-9-]+:(?:[a-z0-9-]+:)?(?:[0-9]{12})?:[a-zA-Z0-9-_./]+(?::[a-zA-Z0-9-_./]+)*\"],[\"awstoken\", \"(?:IQoJb3JpZ2luX[A-Za-z0-9+/]{10,20})[A-Za-z0-9+/]{800,1100}\"]]",
-                "title": "Masks",
-                "type": "string"
-              },
-              "title": "Masks",
-              "type": "array"
-            },
-            "title": "Masks",
-            "type": "array"
-          },
-          "name": {
-            "example": "operation_name",
-            "pattern": "[a-z0-9_]{1,128}",
-            "type": "string"
-          },
-          "partitionByAttributePaths": {
-            "default": [],
-            "description": "Attribute paths as arrays of keys. Use for unambiguous nested vs flat attributes. Example: [[\"user\", \"id\"]] for nested user.id, [[\"user.id\"]] for flat attribute named \u0027user.id\u0027",
-            "example": [
-              [
-                "user",
-                "id"
-              ],
-              [
-                "request.url"
-              ]
-            ],
-            "items": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "title": "Partition by attribute paths (array format)",
-            "type": "array",
-            "uniqueItems": true
-          },
-          "partitionByAttributes": {
-            "default": [],
-            "items": {
-              "description": "Attributes by which to group logs for pattern matching. For example, to match patterns separately by an attribute, specify `x.y`, which would be interpreted as a JSON path under attributes. These work like \u0027GROUP BY\u0027 in SQL.",
-              "example": "[\"url.path\"]",
-              "title": "Partition by attributes",
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "partitionByTags": {
-            "default": [],
-            "items": {
-              "description": "Tag keys by which to group logs for pattern matching. For example, to match patterns separately per host, specify `host`. These work like \u0027GROUP BY\u0027 in SQL.",
-              "example": "[\"host\"]",
-              "title": "Partition by tags",
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "similarityThreshold": {
-            "default": 70.0,
-            "description": "How similar messages must be to belong to the same pattern, from 20 to 100. Higher values match more exactly and reduce less.",
-            "example": 70.0,
-            "format": "double",
-            "maximum": 100,
-            "minimum": 20,
-            "title": "Similarity threshold",
-            "type": "number"
-          },
-          "tokenizationInput": {
-            "default": "MESSAGE_ONLY",
-            "description": "What an event\u0027s pattern is built from. MESSAGE_ONLY uses the message and ignores attributes. ATTRIBUTES_ONLY ignores the message and uses the selected attributes. MESSAGE_AND_ATTRIBUTES uses both. AUTO decides for each event: it uses the message when the message is not empty, and the selected attributes when it is empty. With AUTO, an event built from its attributes never shares a pattern with an event built from its message.",
-            "enum": [
-              "MESSAGE_ONLY",
-              "ATTRIBUTES_ONLY",
-              "MESSAGE_AND_ATTRIBUTES",
-              "AUTO"
-            ],
-            "type": "string"
-          },
-          "type": {
-            "description": "Matches log events against known log patterns.",
-            "enum": [
-              "pattern-matcher"
-            ],
-            "type": "string"
-          }
-        },
-        "required": [
-          "delimiters",
-          "enabledMasks",
-          "masks",
-          "name",
-          "type"
-        ],
-        "type": "object",
-        "x-tags": [
-          "Transforms"
         ]
       },
       "PatternRuleConfig": {
@@ -21888,6 +21615,334 @@
           "name",
           "regex"
         ],
+        "type": "object"
+      },
+      "SignalReducer": {
+        "properties": {
+          "attributeTokenization": {
+            "default": "KEYS_AND_VALUES",
+            "description": "Whether selected attribute values count toward similarity, or only their keys, nesting and kind of value. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
+            "enum": [
+              "KEYS_ONLY",
+              "KEYS_AND_VALUES"
+            ],
+            "type": "string"
+          },
+          "delimiters": {
+            "default": [
+              ":",
+              "#",
+              "[",
+              "]",
+              "(",
+              ")",
+              "{",
+              "}",
+              "|",
+              ",",
+              ";",
+              "\"",
+              "\u0027",
+              " ",
+              "\t",
+              "\n",
+              "\r",
+              "\u0026",
+              "\u003d",
+              "?",
+              "!",
+              "+",
+              "*",
+              "/",
+              "\u003c",
+              "\u003e",
+              "%",
+              "^",
+              "~",
+              "`"
+            ],
+            "description": "Characters that separate the parts of a message that the reducer compares. The default omits \u0027@\u0027 and \u0027.\u0027 so email addresses and dotted identifiers stay whole.",
+            "items": {
+              "description": "Characters that separate the parts of a message that the reducer compares. The default omits \u0027@\u0027 and \u0027.\u0027 so email addresses and dotted identifiers stay whole.",
+              "title": "Delimiters",
+              "type": "string"
+            },
+            "title": "Delimiters",
+            "type": "array"
+          },
+          "enabledMasks": {
+            "default": [
+              "ipport",
+              "timestamp",
+              "uuid",
+              "number",
+              "anydigit"
+            ],
+            "description": "Masks to apply, specified as the names of the masks to use. The default enabled masks are: ipport, timestamp, uuid, number, anydigit.",
+            "example": [
+              "ipport",
+              "timestamp",
+              "uuid",
+              "number",
+              "anydigit"
+            ],
+            "items": {
+              "description": "Masks to apply, specified as the names of the masks to use. The default enabled masks are: ipport, timestamp, uuid, number, anydigit.",
+              "example": "[\"ipport\",\"timestamp\",\"uuid\",\"number\",\"anydigit\"]",
+              "title": "Enabled masks",
+              "type": "string"
+            },
+            "title": "Enabled masks",
+            "type": "array"
+          },
+          "excludedAttributePrefixes": {
+            "default": [],
+            "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
+            "items": {
+              "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
+              "items": {
+                "description": "Excluded attribute prefixes as arrays of literal key segments. Does not affect partition-by values or output attributes. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "includedAttributePrefixes": {
+            "default": [],
+            "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
+            "items": {
+              "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
+              "items": {
+                "description": "Included attribute prefixes as arrays of literal key segments. Empty selects all. Array elements are traversed without indices. Applies only where tokenizationInput uses attributes: not with MESSAGE_ONLY, and with AUTO only to events with an empty message.",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "masks": {
+            "default": [
+              [
+                "ipport",
+                "(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{1,5})?"
+              ],
+              [
+                "timestamp",
+                "(?:(?:\\d{4}-\\d{2}-\\d{2}(?:T|\\s)\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d{1,12})?(?:Z|(?:[\\+\\-]\\d{2}:?\\d{2})|\\sUTC)?)|(?:\\d{1,4}/\\d{1,2}/\\d{1,4}(,?\\s\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)?)|(?:\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)|(?:\\d{2}/[A-Za-z]{3}/\\d{4}(?:[:\\s]\\d{2}:\\d{2}:\\d{2}(?:\\s\\+[0-9]{4})?)?))"
+              ],
+              [
+                "uuid",
+                "(?:^|(?\u003c!\\w))(?:[a-fA-F0-9]{8}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{12})(?:(?!\\w)|$)"
+              ],
+              [
+                "number",
+                "(?:^|(?\u003c!\\w))(?:(?:0x[a-fA-F0-9]{1,100})|(?:[\\-\\+]?(?\u003e(?:(?:\\d{1,100})?(?:\\.\\d{1,100})(?:[eE][\\-\\+]?\\d{1,100}))|(?:(?:\\d{1,100})?(?:\\.\\d{1,100}))|(?:\\d{1,100}))))(?:(?!\\w)|$)"
+              ],
+              [
+                "anydigit",
+                "(?\u003c![A-Za-z0-9_])(?:[0-9]++[A-Za-z_]|[A-Za-z_]++[0-9])[A-Za-z0-9_]*+(?![A-Za-z0-9_])"
+              ],
+              [
+                "awsarn",
+                "arn:aws(?:-[a-z]+-[a-z]+)?:[a-zA-Z0-9-]+:(?:[a-z0-9-]+:)?(?:[0-9]{12})?:[a-zA-Z0-9-_./]+(?::[a-zA-Z0-9-_./]+)*"
+              ],
+              [
+                "awstoken",
+                "(?:IQoJb3JpZ2luX[A-Za-z0-9+/]{10,20})[A-Za-z0-9+/]{800,1100}"
+              ]
+            ],
+            "description": "Named regular expressions for values, such as timestamps and IDs, that can differ between messages of the same pattern. These masks are specified as pairs of (name, regex). The default masks are: ipport, timestamp, uuid, number, anydigit, awsarn, awstoken.",
+            "example": "[[\"ipport\", \"(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{1,5})?\"],[\"timestamp\", \"(?:(?:\\d{4}-\\d{2}-\\d{2}(?:T|\\s)\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d{1,12})?(?:Z|(?:[\\+\\-]\\d{2}:?\\d{2})|\\sUTC)?)|(?:\\d{1,4}/\\d{1,2}/\\d{1,4}(,?\\s\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)?)|(?:\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)|(?:\\d{2}/[A-Za-z]{3}/\\d{4}(?:[:\\s]\\d{2}:\\d{2}:\\d{2}(?:\\s\\+[0-9]{4})?)?))\"],[\"uuid\", \"(?:^|(?\u003c!\\w))(?:[a-fA-F0-9]{8}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{12})(?:(?!\\w)|$)\"],[\"number\", \"(?:^|(?\u003c!\\w))(?:(?:0x[a-fA-F0-9]{1,100})|(?:[\\-\\+]?(?\u003e(?:(?:\\d{1,100})?(?:\\.\\d{1,100})(?:[eE][\\-\\+]?\\d{1,100}))|(?:(?:\\d{1,100})?(?:\\.\\d{1,100}))|(?:\\d{1,100}))))(?:(?!\\w)|$)\"],[\"anydigit\", \"(?\u003c![A-Za-z0-9_])(?:[0-9]++[A-Za-z_]|[A-Za-z_]++[0-9])[A-Za-z0-9_]*+(?![A-Za-z0-9_])\"],[\"awsarn\", \"arn:aws(?:-[a-z]+-[a-z]+)?:[a-zA-Z0-9-]+:(?:[a-z0-9-]+:)?(?:[0-9]{12})?:[a-zA-Z0-9-_./]+(?::[a-zA-Z0-9-_./]+)*\"],[\"awstoken\", \"(?:IQoJb3JpZ2luX[A-Za-z0-9+/]{10,20})[A-Za-z0-9+/]{800,1100}\"]]",
+            "items": {
+              "description": "Named regular expressions for values, such as timestamps and IDs, that can differ between messages of the same pattern. These masks are specified as pairs of (name, regex). The default masks are: ipport, timestamp, uuid, number, anydigit, awsarn, awstoken.",
+              "example": "[[\"ipport\", \"(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{1,5})?\"],[\"timestamp\", \"(?:(?:\\d{4}-\\d{2}-\\d{2}(?:T|\\s)\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d{1,12})?(?:Z|(?:[\\+\\-]\\d{2}:?\\d{2})|\\sUTC)?)|(?:\\d{1,4}/\\d{1,2}/\\d{1,4}(,?\\s\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)?)|(?:\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)|(?:\\d{2}/[A-Za-z]{3}/\\d{4}(?:[:\\s]\\d{2}:\\d{2}:\\d{2}(?:\\s\\+[0-9]{4})?)?))\"],[\"uuid\", \"(?:^|(?\u003c!\\w))(?:[a-fA-F0-9]{8}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{12})(?:(?!\\w)|$)\"],[\"number\", \"(?:^|(?\u003c!\\w))(?:(?:0x[a-fA-F0-9]{1,100})|(?:[\\-\\+]?(?\u003e(?:(?:\\d{1,100})?(?:\\.\\d{1,100})(?:[eE][\\-\\+]?\\d{1,100}))|(?:(?:\\d{1,100})?(?:\\.\\d{1,100}))|(?:\\d{1,100}))))(?:(?!\\w)|$)\"],[\"anydigit\", \"(?\u003c![A-Za-z0-9_])(?:[0-9]++[A-Za-z_]|[A-Za-z_]++[0-9])[A-Za-z0-9_]*+(?![A-Za-z0-9_])\"],[\"awsarn\", \"arn:aws(?:-[a-z]+-[a-z]+)?:[a-zA-Z0-9-]+:(?:[a-z0-9-]+:)?(?:[0-9]{12})?:[a-zA-Z0-9-_./]+(?::[a-zA-Z0-9-_./]+)*\"],[\"awstoken\", \"(?:IQoJb3JpZ2luX[A-Za-z0-9+/]{10,20})[A-Za-z0-9+/]{800,1100}\"]]",
+              "items": {
+                "description": "Named regular expressions for values, such as timestamps and IDs, that can differ between messages of the same pattern. These masks are specified as pairs of (name, regex). The default masks are: ipport, timestamp, uuid, number, anydigit, awsarn, awstoken.",
+                "example": "[[\"ipport\", \"(?:\\d{1,3}\\.){3}\\d{1,3}(?::\\d{1,5})?\"],[\"timestamp\", \"(?:(?:\\d{4}-\\d{2}-\\d{2}(?:T|\\s)\\d{2}:\\d{2}:\\d{2}(?:[.,]\\d{1,12})?(?:Z|(?:[\\+\\-]\\d{2}:?\\d{2})|\\sUTC)?)|(?:\\d{1,4}/\\d{1,2}/\\d{1,4}(,?\\s\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)?)|(?:\\d{1,2}:\\d{2}:\\d{1,2}(?:[.,]\\d{1,12})?(?:\\s?(?:[AP]M))?)|(?:\\d{2}/[A-Za-z]{3}/\\d{4}(?:[:\\s]\\d{2}:\\d{2}:\\d{2}(?:\\s\\+[0-9]{4})?)?))\"],[\"uuid\", \"(?:^|(?\u003c!\\w))(?:[a-fA-F0-9]{8}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{4}[-,_,:]?[a-fA-F0-9]{12})(?:(?!\\w)|$)\"],[\"number\", \"(?:^|(?\u003c!\\w))(?:(?:0x[a-fA-F0-9]{1,100})|(?:[\\-\\+]?(?\u003e(?:(?:\\d{1,100})?(?:\\.\\d{1,100})(?:[eE][\\-\\+]?\\d{1,100}))|(?:(?:\\d{1,100})?(?:\\.\\d{1,100}))|(?:\\d{1,100}))))(?:(?!\\w)|$)\"],[\"anydigit\", \"(?\u003c![A-Za-z0-9_])(?:[0-9]++[A-Za-z_]|[A-Za-z_]++[0-9])[A-Za-z0-9_]*+(?![A-Za-z0-9_])\"],[\"awsarn\", \"arn:aws(?:-[a-z]+-[a-z]+)?:[a-zA-Z0-9-]+:(?:[a-z0-9-]+:)?(?:[0-9]{12})?:[a-zA-Z0-9-_./]+(?::[a-zA-Z0-9-_./]+)*\"],[\"awstoken\", \"(?:IQoJb3JpZ2luX[A-Za-z0-9+/]{10,20})[A-Za-z0-9+/]{800,1100}\"]]",
+                "title": "Masks",
+                "type": "string"
+              },
+              "title": "Masks",
+              "type": "array"
+            },
+            "title": "Masks",
+            "type": "array"
+          },
+          "name": {
+            "example": "operation_name",
+            "pattern": "[a-z0-9_]{1,128}",
+            "type": "string"
+          },
+          "partitionByAttributePaths": {
+            "default": [],
+            "description": "Attribute paths as arrays of keys. Use for unambiguous nested vs flat attributes. Example: [[\"user\", \"id\"]] for nested user.id, [[\"user.id\"]] for flat attribute named \u0027user.id\u0027",
+            "example": [
+              [
+                "user",
+                "id"
+              ],
+              [
+                "request.url"
+              ]
+            ],
+            "items": {
+              "description": "Attribute paths as arrays of keys. Use for unambiguous nested vs flat attributes. Example: [[\"user\", \"id\"]] for nested user.id, [[\"user.id\"]] for flat attribute named \u0027user.id\u0027",
+              "example": [
+                [
+                  "user",
+                  "id"
+                ],
+                [
+                  "request.url"
+                ]
+              ],
+              "items": {
+                "description": "Attribute paths as arrays of keys. Use for unambiguous nested vs flat attributes. Example: [[\"user\", \"id\"]] for nested user.id, [[\"user.id\"]] for flat attribute named \u0027user.id\u0027",
+                "example": "[[\"user\",\"id\"],[\"request.url\"]]",
+                "title": "Grouping by attribute paths (array format)",
+                "type": "string"
+              },
+              "title": "Grouping by attribute paths (array format)",
+              "type": "array"
+            },
+            "title": "Grouping by attribute paths (array format)",
+            "type": "array",
+            "uniqueItems": true
+          },
+          "partitionByAttributes": {
+            "default": [],
+            "items": {
+              "description": "Attributes by which the first stage groups lines into patterns, as JSON paths under attributes. The last stage combines the groups, as for tags.",
+              "example": "[\"url.path\"]",
+              "title": "Grouping by attributes",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "partitionByTags": {
+            "default": [],
+            "items": {
+              "description": "Tag keys by which the first stage groups lines into patterns, as the reducer does. The last stage combines the groups, so a pattern signals once per service and severity whatever its tag values.",
+              "example": "[\"host\"]",
+              "title": "Grouping by tags",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "signalDropRules": {
+            "default": [],
+            "description": "Named predicates whose lines are dropped before pattern detection while the rule is enabled, so they are never signalled. The data lake still keeps them. A disabled or removed rule\u0027s lines are signalled when they next form a pattern the matcher has not seen.",
+            "items": {
+              "$ref": "#/components/schemas/SignalDropRule"
+            },
+            "title": "Signal drop rules",
+            "type": "array"
+          },
+          "signalMasks": {
+            "default": [],
+            "description": "Capture-group regexes applied only to the message the signal matcher compares, so lines that differ in such a detail are signalled once. Each non-empty group span is replaced with \u003cname\u003e.",
+            "items": {
+              "$ref": "#/components/schemas/SignalMask"
+            },
+            "title": "Signal masks",
+            "type": "array"
+          },
+          "similarityThreshold": {
+            "default": 70.0,
+            "description": "How similar messages must be to belong to the same pattern, from 20 to 100. Higher values match more exactly and reduce less.",
+            "example": 70.0,
+            "format": "double",
+            "maximum": 100,
+            "minimum": 20,
+            "title": "Similarity threshold",
+            "type": "number"
+          },
+          "tokenizationInput": {
+            "default": "MESSAGE_ONLY",
+            "description": "What an event\u0027s pattern is built from. MESSAGE_ONLY uses the message and ignores attributes. ATTRIBUTES_ONLY ignores the message and uses the selected attributes. MESSAGE_AND_ATTRIBUTES uses both. AUTO decides for each event: it uses the message when the message is not empty, and the selected attributes when it is empty. With AUTO, an event built from its attributes never shares a pattern with an event built from its message.",
+            "enum": [
+              "MESSAGE_ONLY",
+              "ATTRIBUTES_ONLY",
+              "MESSAGE_AND_ATTRIBUTES",
+              "AUTO"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "description": "Detects new log patterns and sends them as signals to subscribed Grepr AI agents.",
+            "enum": [
+              "signal-reducer"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "delimiters",
+          "enabledMasks",
+          "masks",
+          "name",
+          "type"
+        ],
+        "type": "object",
+        "x-tags": [
+          "Transforms"
+        ]
+      },
+      "SignalsTemplateInput": {
+        "description": "Schema for the signals job graph.",
+        "properties": {
+          "conditionalDatasets": {
+            "description": "Conditional routing of raw logs to datasets. Logs will match the filters in order, and once a log matches a filter, it will not attempt to match other filters in the list. If a log matches none of the filters, it is written to the default dataset. A default dataset must be set when conditional routing is configured.",
+            "items": {
+              "$ref": "#/components/schemas/ConditionalDataLakeConfig"
+            },
+            "type": "array"
+          },
+          "datasetId": {
+            "description": "The unique identifier of the dataset that stores the raw logs, the evidence agents read. When absent, no raw logs are stored.",
+            "pattern": "^[0-9a-z]{13}$",
+            "type": "string"
+          },
+          "draftSource": {
+            "$ref": "#/components/schemas/Operation"
+          },
+          "masking": {
+            "$ref": "#/components/schemas/MaskingOperator"
+          },
+          "parsers": {
+            "description": "A list of parsers to be applied to the data.",
+            "items": {
+              "$ref": "#/components/schemas/Operation"
+            },
+            "type": "array"
+          },
+          "rawSinkConfig": {
+            "$ref": "#/components/schemas/RawLogsSinkConfig"
+          },
+          "reducer": {
+            "$ref": "#/components/schemas/SignalReducer"
+          },
+          "sampler": {
+            "$ref": "#/components/schemas/LogsEventSampler"
+          },
+          "sources": {
+            "description": "A list of data sources, each conforming to one of the defined source types.",
+            "items": {
+              "$ref": "#/components/schemas/Operation"
+            },
+            "type": "array"
+          },
+          "transforms": {
+            "$ref": "#/components/schemas/Transforms"
+          }
+        },
+        "required": [
+          "parsers",
+          "reducer",
+          "sources"
+        ],
+        "title": "Inputs Schema",
         "type": "object"
       },
       "SignupRequest": {
@@ -30470,7 +30525,7 @@
         ]
       },
       "post": {
-        "description": "Subscribes the agent to the pipeline\u0027s pattern signals. Requires the pipeline to have new-pattern signal emission enabled on its reducer or pattern matcher. The running pipeline picks up the subscriber automatically, without a restart.",
+        "description": "Subscribes the agent to the pipeline\u0027s pattern signals. Requires a signals pipeline. The running pipeline picks up the subscriber automatically, without a restart.",
         "operationId": "subscribe",
         "parameters": [
           {
@@ -30495,16 +30550,13 @@
             "description": "Subscription created (or already present)"
           },
           "400": {
-            "description": "The pipeline has no reducer or pattern matcher, so it can never emit"
+            "description": "The pipeline has no signal reducer"
           },
           "401": {
             "description": "Unauthorized"
           },
           "404": {
             "description": "Agent or pipeline not found"
-          },
-          "409": {
-            "description": "The pipeline is not enabled to emit pattern signals"
           }
         },
         "security": [
