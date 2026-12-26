@@ -1912,11 +1912,15 @@
           },
           "findings": {
             "default": [],
-            "description": "Verification findings that blocked the apply. When present the pipeline is untouched and the suggestion stays PENDING: the pipeline changed since the suggestion was recorded, so the change is no longer safe to apply as-is.",
+            "description": "Verification findings that blocked the apply. When present the pipeline is untouched and the suggestion stays PENDING: the pipeline changed since the suggestion was recorded, so the change is no longer safe to apply as-is, or a full list of signal masks or drop rules has no entry that can make room.",
             "items": {
               "$ref": "#/components/schemas/ChangeFinding"
             },
             "type": "array"
+          },
+          "message": {
+            "description": "What the change did besides the patch: the least recently used signal masks or drop rules it removed from a full list to make room.",
+            "type": "string"
           },
           "suggestion": {
             "$ref": "#/components/schemas/AgentSuggestion"
@@ -17352,7 +17356,7 @@
       "PipelineChangeResult": {
         "properties": {
           "appliedVersion": {
-            "description": "The new job version the change was applied as. Applying restarts the pipeline from its saved state, so the new version reaches its desired state asynchronously.",
+            "description": "The new job version the change was applied as. Unless it changes only signal masks and drop rules, applying restarts the pipeline from its saved state, so the new version reaches its desired state asynchronously.",
             "format": "int64",
             "type": "integer"
           },
@@ -17365,7 +17369,7 @@
             "type": "array"
           },
           "message": {
-            "description": "With rejectedSuggestionId: what was rejected, and what to do.",
+            "description": "With rejectedSuggestionId: what was rejected, and what to do. With appliedVersion: the signal entries removed from a full list to make room, if any.",
             "type": "string"
           },
           "rejectedSuggestionId": {
